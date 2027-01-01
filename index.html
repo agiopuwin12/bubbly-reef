@@ -1,0 +1,3802 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Bubbly Reef — Colorful Fish Game for Kids</title>
+  <style>
+    :root {
+      --font-kid: "Fredoka", "Nunito", "Chalkboard SE", "Comic Sans MS", "Rounded Mplus 1c", ui-rounded, system-ui, -apple-system, sans-serif;
+      --glass-bg: rgba(255, 255, 255, 0.22);
+      --glass-border: rgba(255, 255, 255, 0.55);
+      --shadow-soft: 0 10px 30px rgba(7, 54, 98, 0.28);
+      --shadow-pop: 0 6px 0 rgba(0, 0, 0, 0.18);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--font-kid);
+      background: linear-gradient(180deg, #22d3ee 0%, #0284c7 60%, #0369a1 100%);
+      color: #ffffff;
+      touch-action: none;
+    }
+
+    #game-root {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    canvas#gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    /* ================= HUD ================= */
+    #hud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 10;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    #hud.hidden {
+      opacity: 0;
+      transform: translateY(-16px);
+      pointer-events: none;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      background: rgba(11, 46, 89, 0.42);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 2.5px solid rgba(255, 255, 255, 0.55);
+      border-radius: 999px;
+      padding: 6px 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      box-shadow: 0 5px 14px rgba(5, 38, 76, 0.25);
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: 0.2px;
+      text-shadow: 0 2px 4px rgba(0, 32, 68, 0.45);
+    }
+
+    #hearts-pill {
+      padding: 6px 12px;
+      gap: 4px;
+    }
+
+    .heart-icon {
+      width: 24px;
+      height: 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.25s ease;
+    }
+
+    .heart-icon.lost {
+      opacity: 0.28;
+      transform: scale(0.75);
+      filter: grayscale(0.8);
+    }
+
+    .heart-icon.pop {
+      animation: heartPop 0.4s ease;
+    }
+
+    @keyframes heartPop {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.45); }
+      100% { transform: scale(1); }
+    }
+
+    #stage-pill {
+      background: linear-gradient(135deg, rgba(255, 107, 107, 0.85), rgba(255, 159, 67, 0.88));
+      border-color: rgba(255, 255, 255, 0.82);
+      font-size: 14px;
+      padding: 6px 13px;
+    }
+
+    /* Center Goal Meter */
+    #goal-pill {
+      flex: 1;
+      max-width: 310px;
+      min-width: 155px;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 4px;
+      padding: 7px 14px 8px;
+      border-radius: 22px;
+      pointer-events: none;
+    }
+
+    .goal-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+    }
+
+    .goal-bar-track {
+      width: 100%;
+      height: 13px;
+      border-radius: 999px;
+      background: rgba(0, 25, 60, 0.42);
+      border: 1.5px solid rgba(255, 255, 255, 0.48);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .goal-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #ff5e7e, #ffbe0b, #38ef7d, #00d2ff, #c084fc);
+      background-size: 200% 100%;
+      animation: rainbowSlide 3s linear infinite;
+      transition: width 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+      box-shadow: 0 0 12px rgba(255, 230, 100, 0.75);
+    }
+
+    @keyframes rainbowSlide {
+      0% { background-position: 0% 50%; }
+      100% { background-position: 200% 50%; }
+    }
+
+    #fever-banner {
+      position: absolute;
+      top: 74px;
+      left: 50%;
+      transform: translateX(-50%) scale(0.9);
+      background: linear-gradient(90deg, #ff3b9a, #ff9f1c, #ffe600, #2ec4b6, #8338ec);
+      border: 3px solid #ffffff;
+      border-radius: 999px;
+      padding: 6px 20px;
+      font-size: 17px;
+      font-weight: 900;
+      letter-spacing: 0.8px;
+      color: #fff;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      box-shadow: 0 8px 24px rgba(255, 59, 154, 0.48);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 11;
+      transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    #fever-banner.active {
+      opacity: 1;
+      transform: translateX(-50%) scale(1);
+      animation: feverPulse 0.6s ease-in-out infinite alternate;
+    }
+
+    @keyframes feverPulse {
+      from { transform: translateX(-50%) scale(1); }
+      to { transform: translateX(-50%) scale(1.06); }
+    }
+
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 2.5px solid rgba(255, 255, 255, 0.78);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(14, 116, 144, 0.52));
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 5px 14px rgba(5, 38, 76, 0.28);
+      transition: transform 0.14s ease, background 0.2s ease;
+      pointer-events: auto;
+      padding: 0;
+    }
+
+    .icon-btn:hover {
+      transform: translateY(-2px) scale(1.06);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.48), rgba(14, 116, 144, 0.68));
+    }
+
+    .icon-btn:active {
+      transform: translateY(1px) scale(0.96);
+    }
+
+    .icon-btn svg {
+      width: 22px;
+      height: 22px;
+      fill: currentColor;
+    }
+
+    /* ================= OVERLAYS ================= */
+    .overlay-wrap {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 20;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.28s ease;
+    }
+
+    .overlay-wrap.visible {
+      opacity: 1;
+    }
+
+    .overlay-wrap.visible .card {
+      pointer-events: auto;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 560px;
+      max-height: 94vh;
+      overflow-y: auto;
+      background: linear-gradient(165deg, rgba(255, 255, 255, 0.94) 0%, rgba(235, 250, 255, 0.93) 100%);
+      color: #103b66;
+      border: 5px solid #ffffff;
+      border-radius: 34px;
+      padding: 24px 26px 26px;
+      box-shadow: 0 22px 54px rgba(5, 45, 92, 0.38), inset 0 2px 0 rgba(255, 255, 255, 0.9);
+      text-align: center;
+      pointer-events: none;
+      transform: scale(0.94) translateY(10px);
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .overlay-wrap.visible .card {
+      transform: scale(1) translateY(0);
+    }
+
+    .title-logo {
+      margin: 0 0 4px;
+      font-size: clamp(36px, 6.2vw, 52px);
+      font-weight: 900;
+      line-height: 1.05;
+      letter-spacing: 0.5px;
+      background: linear-gradient(90deg, #ff4d6d 0%, #ff9f1c 25%, #16c79a 55%, #00a8ff 78%, #9b5de5 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 4px 0 rgba(16, 59, 102, 0.14));
+    }
+
+    .subtitle {
+      margin: 0 0 18px;
+      font-size: 16px;
+      font-weight: 700;
+      color: #1e6091;
+    }
+
+    .section-label {
+      font-size: 13px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #0e7490;
+      margin: 0 0 10px;
+    }
+
+    /* Fish Picker */
+    .fish-picker {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .fish-option {
+      background: #ffffff;
+      border: 3.5px solid #cbeeff;
+      border-radius: 22px;
+      padding: 10px 6px 8px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.18s ease, box-shadow 0.18s ease;
+      box-shadow: 0 5px 12px rgba(14, 116, 144, 0.1);
+      font-family: inherit;
+    }
+
+    .fish-option:hover {
+      transform: translateY(-3px) scale(1.03);
+      border-color: #38bdf8;
+    }
+
+    .fish-option.selected {
+      border-color: #ff5e7e;
+      background: linear-gradient(180deg, #fff5f8 0%, #ffffff 100%);
+      box-shadow: 0 8px 18px rgba(255, 94, 126, 0.25);
+      transform: translateY(-3px) scale(1.05);
+    }
+
+    .fish-option canvas {
+      width: 72px;
+      height: 48px;
+      display: block;
+    }
+
+    .fish-option span {
+      font-size: 14px;
+      font-weight: 800;
+      color: #103b66;
+    }
+
+    /* Mode Picker */
+    .mode-picker {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .mode-card {
+      border: 3.5px solid #cbeeff;
+      border-radius: 22px;
+      padding: 13px 12px;
+      background: #ffffff;
+      cursor: pointer;
+      text-align: left;
+      font-family: inherit;
+      transition: transform 0.16s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+      box-shadow: 0 5px 12px rgba(14, 116, 144, 0.1);
+    }
+
+    .mode-card:hover {
+      transform: translateY(-2px);
+      border-color: #38bdf8;
+    }
+
+    .mode-card.selected {
+      border-color: #00b4d8;
+      background: linear-gradient(160deg, #e0faff 0%, #ffffff 100%);
+      box-shadow: 0 8px 20px rgba(0, 180, 216, 0.24);
+    }
+
+    .mode-title {
+      font-size: 16px;
+      font-weight: 900;
+      color: #0c4a6e;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 3px;
+    }
+
+    .mode-desc {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #3b6e96;
+      line-height: 1.3;
+    }
+
+    /* Big Juicy Buttons */
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+
+    .big-btn {
+      border: none;
+      border-radius: 999px;
+      padding: 15px 34px;
+      font-family: inherit;
+      font-size: 21px;
+      font-weight: 900;
+      letter-spacing: 0.4px;
+      color: #ffffff;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.16s ease;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.22);
+    }
+
+    .big-btn:hover {
+      transform: translateY(-3px) scale(1.03);
+      filter: brightness(1.06);
+    }
+
+    .big-btn:active {
+      transform: translateY(2px) scale(0.98);
+    }
+
+    .btn-play {
+      background: linear-gradient(180deg, #ff6b9d 0%, #ff3b7f 100%);
+      box-shadow: 0 7px 0 #c9185c, 0 12px 24px rgba(255, 59, 127, 0.36);
+      min-width: 210px;
+    }
+
+    .btn-green {
+      background: linear-gradient(180deg, #34e89e 0%, #0fb981 100%);
+      box-shadow: 0 7px 0 #0a875e, 0 12px 22px rgba(15, 185, 129, 0.34);
+      min-width: 200px;
+    }
+
+    .btn-blue {
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      box-shadow: 0 7px 0 #0369a1, 0 12px 22px rgba(2, 132, 199, 0.32);
+    }
+
+    .btn-secondary {
+      background: linear-gradient(180deg, #a78bfa 0%, #7c3aed 100%);
+      box-shadow: 0 6px 0 #5b21b6, 0 10px 20px rgba(124, 58, 237, 0.28);
+      font-size: 17px;
+      padding: 13px 24px;
+    }
+
+    .how-to-strip {
+      margin-top: 16px;
+      padding: 10px 14px;
+      border-radius: 18px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 2px dashed rgba(14, 165, 233, 0.4);
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #0c4a6e;
+    }
+
+    /* Stars & Stats on Result Cards */
+    .stars-display {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin: 10px 0 12px;
+    }
+
+    .star-svg {
+      width: 54px;
+      height: 54px;
+      filter: drop-shadow(0 5px 10px rgba(255, 174, 0, 0.4));
+      animation: starBounce 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+
+    .star-svg:nth-child(2) { animation-delay: 0.12s; }
+    .star-svg:nth-child(3) { animation-delay: 0.24s; }
+
+    @keyframes starBounce {
+      0% { transform: scale(0.2) rotate(-25deg); opacity: 0; }
+      70% { transform: scale(1.18) rotate(8deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+
+    .result-title {
+      margin: 0 0 6px;
+      font-size: clamp(28px, 5vw, 38px);
+      font-weight: 900;
+      color: #0c4a6e;
+    }
+
+    .result-sub {
+      margin: 0 0 16px;
+      font-size: 16px;
+      font-weight: 700;
+      color: #2c6693;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .stat-box {
+      background: #ffffff;
+      border: 3px solid #d5f2ff;
+      border-radius: 20px;
+      padding: 10px 8px;
+    }
+
+    .stat-val {
+      font-size: 24px;
+      font-weight: 900;
+      color: #ff4d6d;
+      line-height: 1.1;
+    }
+
+    .stat-lbl {
+      font-size: 12px;
+      font-weight: 800;
+      color: #3b6e96;
+      margin-top: 2px;
+    }
+
+    /* Reef banner announcement during gameplay */
+    #reef-toast {
+      position: absolute;
+      top: 44%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.8);
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(232, 251, 255, 0.95));
+      color: #0c4a6e;
+      border: 5px solid #ffffff;
+      border-radius: 30px;
+      padding: 16px 32px;
+      text-align: center;
+      box-shadow: 0 18px 46px rgba(5, 45, 92, 0.35);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 15;
+      transition: opacity 0.3s ease, transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    #reef-toast.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    #reef-toast .toast-kicker {
+      font-size: 14px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 1.4px;
+      color: #ff4d6d;
+    }
+
+    #reef-toast .toast-name {
+      font-size: clamp(26px, 4.5vw, 36px);
+      font-weight: 900;
+      margin: 2px 0;
+      background: linear-gradient(90deg, #0284c7, #9b5de5, #ff4d6d);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    #reef-toast .toast-goal {
+      font-size: 15px;
+      font-weight: 800;
+      color: #1e6091;
+    }
+
+    @media (max-width: 600px) {
+      #hud {
+        padding: 8px 10px;
+        gap: 6px;
+      }
+      .hud-pill {
+        padding: 5px 10px;
+        font-size: 14px;
+      }
+      #stage-pill {
+        display: none;
+      }
+      #goal-pill {
+        min-width: 120px;
+        padding: 5px 10px 6px;
+      }
+      .card {
+        padding: 18px 16px 20px;
+        border-radius: 26px;
+      }
+      .fish-picker {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .mode-picker {
+        grid-template-columns: 1fr;
+      }
+      .big-btn {
+        font-size: 18px;
+        padding: 13px 26px;
+      }
+    }
+  
+    /* Bottom-right controls; keep lives at their original top-left location. */
+    #hud > .hud-group:last-child {
+      position: fixed;
+      right: max(12px, env(safe-area-inset-right));
+      bottom: max(12px, env(safe-area-inset-bottom));
+      top: auto; left: auto; z-index: 30;
+      display: flex; flex-direction: row; align-items: center;
+      flex-wrap: nowrap; gap: 8px; padding: 8px;
+      border-radius: 18px;
+      background: rgba(5,42,78,.52); border: 1.5px solid rgba(255,255,255,.42);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    }
+    #hud > .hud-group:last-child > .hud-pill {
+      position: fixed; right: max(12px, env(safe-area-inset-right));
+      bottom: calc(max(12px, env(safe-area-inset-bottom)) + 62px);
+      justify-content: center; min-height: 32px; padding: 4px 10px; font-size: 13px;
+    }
+    #hud > .hud-group:last-child .icon-btn { width:46px; height:46px; flex:0 0 46px; }
+    .auto-pill {
+      width:46px; height:46px; padding:2px; border:2px solid white;
+      border-radius:14px; background:linear-gradient(180deg,#fff4a8,#ffca3a);
+      color:#583400; font:900 9px/1.05 system-ui,sans-serif;
+      box-shadow:0 3px 0 rgba(0,0,0,.2); cursor:pointer;
+    }
+    .auto-pill.active { background:linear-gradient(180deg,#8effc5,#20cf91); color:#06452e; }
+    #btn-fullscreen { font-size:25px; line-height:1; }
+    /* Larger hearts/lives indicator, retaining its original position. */
+    #hearts-pill { min-height:42px; padding:6px 12px; gap:5px; border-width:2px; }
+    .heart-icon { width:30px; height:30px; font-size:28px; }
+    #stage-pill { font-size:13px; padding:6px 10px; }
+    @media(max-width:600px) {
+      #hud > .hud-group:last-child {
+        right:max(8px,env(safe-area-inset-right)); bottom:max(8px,env(safe-area-inset-bottom));
+        gap:5px; padding:6px;
+      }
+      #hud > .hud-group:last-child .icon-btn { width:40px; height:40px; flex-basis:40px; }
+      .auto-pill { width:40px; height:40px; flex:0 0 40px; font-size:8px; }
+      #hearts-pill { min-height:44px; padding:7px 12px; }
+      .heart-icon { width:30px; height:30px; font-size:28px; }
+    }
+    #floating-subscribe {
+      position:fixed; z-index:80; left:50%; top:14px; transform:translateX(-50%);
+      padding:10px 20px; border:3px solid #fff; border-radius:12px;
+      background:#e60018; color:#fff; font:1000 20px/1 system-ui,sans-serif;
+      letter-spacing:.5px; text-shadow:1px 2px 2px #600;
+      box-shadow:0 4px 0 #8c0010,0 5px 15px #0006; touch-action:none;
+      cursor:grab; user-select:none;
+    }
+
+  </style>
+  <meta name="theme-color" content="#00a8c7" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="gameCanvas"></canvas>
+    <button id="floating-subscribe" type="button">PLEASE SUBSCRIBE</button>
+
+    <!-- Top HUD -->
+    <div id="hud" class="hidden" aria-label="Game status">
+      <div class="hud-group">
+        <div id="hearts-pill" class="hud-pill" aria-label="Hearts"></div>
+        <div id="stage-pill" class="hud-pill">Reef 1</div>
+      </div>
+
+      <div id="goal-pill" class="hud-pill">
+        <div class="goal-row">
+          <span id="goal-label">Pearls</span>
+          <span id="goal-count">0 / 6</span>
+        </div>
+        <div class="goal-bar-track">
+          <div id="goal-fill" class="goal-bar-fill"></div>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="hud-pill" title="Score">
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#ffd60a" stroke="#ffffff" stroke-width="1.5" d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.86L12 17.77 5.82 21 7 14.14 2 9.27l7.1-1.01L12 2z"/>
+          </svg>
+          <span id="score-text">0</span>
+        </div>
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle sound" title="Sound On/Off"></button>
+        <button id="btn-autoplay" class="auto-pill active" type="button" aria-label="Toggle auto play">AUTO ON</button>
+        <button id="btn-fullscreen" class="icon-btn" type="button" aria-label="Toggle fullscreen" title="Fullscreen">⛶</button>
+        <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause game" title="Pause">
+          <svg viewBox="0 0 24 24"><rect x="6" y="4" width="4.5" height="16" rx="2"/><rect x="13.5" y="4" width="4.5" height="16" rx="2"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div id="fever-banner">RAINBOW SUPER FISH!</div>
+
+    <!-- Stage announcement toast -->
+    <div id="reef-toast" aria-live="polite">
+      <div class="toast-kicker" id="toast-kicker">Reef 1</div>
+      <div class="toast-name" id="toast-name">Sunny Shallows</div>
+      <div class="toast-goal" id="toast-goal">Catch 6 Shiny Pearls!</div>
+    </div>
+
+    <!-- TITLE SCREEN -->
+    <div id="title-overlay" class="overlay-wrap visible">
+      <div class="card">
+        <h1 class="title-logo">Bubbly Reef</h1>
+        <p class="subtitle">Swim, catch shiny pearls, pop rainbow bubbles &amp; make fish friends!</p>
+
+        <p class="section-label">Pick Your Little Fish</p>
+        <div class="fish-picker" id="fish-picker"></div>
+
+        <p class="section-label">Choose How to Play</p>
+        <div class="mode-picker">
+          <button type="button" class="mode-card selected" data-mode="adventure">
+            <div class="mode-title">
+              <span>🌊</span> Reef Adventure
+            </div>
+            <div class="mode-desc">Explore 5 colorful ocean reefs and win a golden crown!</div>
+          </button>
+          <button type="button" class="mode-card" data-mode="chill">
+            <div class="mode-title">
+              <span>🌈</span> Free Swim
+            </div>
+            <div class="mode-desc">Endless calm swimming with infinite hearts — great for little kids!</div>
+          </button>
+        </div>
+
+        <div class="btn-row">
+          <button id="btn-start" type="button" class="big-btn btn-play">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            Let's Swim!
+          </button>
+          <button id="btn-exit-game" type="button" class="big-btn btn-secondary">Exit Game</button>
+        </div>
+
+        <div class="how-to-strip">
+          <span>Move mouse / finger / arrows to swim</span>
+          <span>Click / tap / Space to zoom &amp; pop!</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- EXIT MESSAGE (browsers generally block scripts from closing tabs they did not open) -->
+    <div id="exit-overlay" class="overlay-wrap">
+      <div class="card" style="max-width: 420px;">
+        <h2 class="result-title">Thanks for swimming!</h2>
+        <p class="result-sub">The game has ended. You can now close this browser tab or app window.</p>
+        <div class="btn-row">
+          <button id="btn-exit-back" type="button" class="big-btn btn-green">Back to Menu</button>
+        </div>
+      </div>
+    </div>
+
+        <!-- LEVEL COMPLETE OVERLAY -->
+    <div id="level-overlay" class="overlay-wrap">
+      <div class="card">
+        <div class="stars-display" id="level-stars"></div>
+        <h2 class="result-title" id="level-title">Sunny Shallows Cleared!</h2>
+        <p class="result-sub" id="level-sub">Awesome swimming! Ready for the next colorful reef?</p>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-val" id="lvl-stat-pearls">0</div>
+            <div class="stat-lbl">Pearls</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="lvl-stat-friends">0</div>
+            <div class="stat-lbl">Fish Friends</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="lvl-stat-score">0</div>
+            <div class="stat-lbl">Score</div>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-next-reef" type="button" class="big-btn btn-green">Next Reef →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- VICTORY OVERLAY -->
+    <div id="victory-overlay" class="overlay-wrap">
+      <div class="card">
+        <div class="stars-display" id="victory-stars"></div>
+        <h2 class="result-title">Ocean Champion!</h2>
+        <p class="result-sub">You explored all 5 reefs and earned the Golden Crown!</p>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-val" id="vic-stat-pearls">0</div>
+            <div class="stat-lbl">Total Pearls</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="vic-stat-friends">0</div>
+            <div class="stat-lbl">Fish Friends</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="vic-stat-score">0</div>
+            <div class="stat-lbl">Total Score</div>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-play-again" type="button" class="big-btn btn-play">Play Again</button>
+          <button id="btn-victory-chill" type="button" class="big-btn btn-blue">Free Swim</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- GENTLE TRY AGAIN OVERLAY -->
+    <div id="gameover-overlay" class="overlay-wrap">
+      <div class="card">
+        <h2 class="result-title">Splash Break!</h2>
+        <p class="result-sub" id="gameover-sub">Great job exploring the reef! Want to jump back in?</p>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-val" id="go-stat-reef">1</div>
+            <div class="stat-lbl">Reef</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="go-stat-pearls">0</div>
+            <div class="stat-lbl">Pearls</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="go-stat-score">0</div>
+            <div class="stat-lbl">Score</div>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-retry-reef" type="button" class="big-btn btn-green">Try Reef Again</button>
+          <button id="btn-go-menu" type="button" class="big-btn btn-secondary">Main Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAUSE OVERLAY -->
+    <div id="pause-overlay" class="overlay-wrap">
+      <div class="card" style="max-width: 420px;">
+        <h2 class="result-title">Bubble Pause</h2>
+        <p class="result-sub">Take a little breather in the coral reef!</p>
+        <div class="btn-row" style="flex-direction: column; align-items: stretch;">
+          <button id="btn-resume" type="button" class="big-btn btn-green">Keep Swimming</button>
+          <button id="btn-restart-stage" type="button" class="big-btn btn-blue">Restart Reef</button>
+          <button id="btn-pause-menu" type="button" class="big-btn btn-secondary">Change Fish / Mode</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* =====================================================================
+         SOUND ENGINE (Pure Web Audio API — Cheerful Marimba & Bubble Sounds)
+      ===================================================================== */
+      class SoundFX {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+          this.scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
+        }
+
+        ensure() {
+          if (this.muted) return null;
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return null;
+            try {
+              this.ctx = new AudioCtx();
+            } catch (e) {
+              return null;
+            }
+          }
+          if (this.ctx.state === "suspended") {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        }
+
+        toggleMute() {
+          this.muted = !this.muted;
+          if (!this.muted) {
+            this.ensure();
+            this.playClick();
+          }
+          return this.muted;
+        }
+
+        playTone(freq, duration, type = "sine", volume = 0.14, delay = 0, slideTo = null) {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime + delay;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (slideTo !== null) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), now + duration);
+          }
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(volume, now + 0.014);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        }
+
+        playClick() {
+          this.playTone(580, 0.08, "triangle", 0.11, 0, 740);
+        }
+
+        playPearl(streakIndex = 0) {
+          const note = this.scale[streakIndex % this.scale.length];
+          this.playTone(note, 0.22, "triangle", 0.16, 0);
+          this.playTone(note * 2, 0.14, "sine", 0.07, 0.02);
+        }
+
+        playBubblePop() {
+          this.playTone(320, 0.12, "sine", 0.17, 0, 960);
+          this.playTone(720, 0.08, "triangle", 0.09, 0.05, 1180);
+        }
+
+        playFriend() {
+          this.playTone(587.33, 0.15, "triangle", 0.14, 0);
+          this.playTone(783.99, 0.16, "triangle", 0.15, 0.09);
+          this.playTone(1046.5, 0.26, "sine", 0.15, 0.18);
+        }
+
+        playStarFever() {
+          const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
+          notes.forEach((n, i) => {
+            this.playTone(n, 0.24, "triangle", 0.14, i * 0.065);
+          });
+        }
+
+        playDash() {
+          this.playTone(260, 0.14, "sine", 0.12, 0, 560);
+        }
+
+        playBoing() {
+          this.playTone(240, 0.14, "sine", 0.16, 0, 420);
+          this.playTone(390, 0.18, "triangle", 0.12, 0.09, 210);
+        }
+
+        playLevelUp() {
+          const melody = [523.25, 659.25, 783.99, 1046.5, 880.0, 1046.5];
+          const times = [0, 0.1, 0.2, 0.31, 0.44, 0.56];
+          const durs = [0.16, 0.16, 0.16, 0.18, 0.16, 0.45];
+          melody.forEach((n, i) => {
+            this.playTone(n, durs[i], "triangle", 0.16, times[i]);
+            this.playTone(n * 1.5, durs[i] * 0.7, "sine", 0.06, times[i] + 0.02);
+          });
+        }
+      }
+
+      const sfx = new SoundFX();
+
+      /* =====================================================================
+         GAME CONTENT: FISH PRESETS & 5 COLORFUL REEF THEMES
+      ===================================================================== */
+      const FISH_TYPES = [
+        {
+          id: "sunny",
+          name: "Sunny",
+          bodyColor: "#ff6b1a",
+          bellyColor: "#ff9f43",
+          finColor: "#ffd93d",
+          stripeColor: "#ffffff",
+          accentColor: "#1e293b",
+          cheekColor: "#ff4d6d",
+          pattern: "clown"
+        },
+        {
+          id: "berry",
+          name: "Berry",
+          bodyColor: "#ff3b9a",
+          bellyColor: "#ff85c0",
+          finColor: "#a855f7",
+          stripeColor: "#38bdf8",
+          accentColor: "#ffe600",
+          cheekColor: "#ffd166",
+          pattern: "tang"
+        },
+        {
+          id: "lemon",
+          name: "Lemon",
+          bodyColor: "#ffd60a",
+          bellyColor: "#fff07c",
+          finColor: "#ff6b6b",
+          stripeColor: "#00c4ff",
+          accentColor: "#ffffff",
+          cheekColor: "#ff6392",
+          pattern: "butterfly"
+        },
+        {
+          id: "minty",
+          name: "Minty",
+          bodyColor: "#00d68f",
+          bellyColor: "#7bf1a8",
+          finColor: "#38bdf8",
+          stripeColor: "#ff9f1c",
+          accentColor: "#ffffff",
+          cheekColor: "#ff5e7e",
+          pattern: "spots"
+        }
+      ];
+
+      const REEFS = [
+        {
+          id: 1,
+          name: "Sunny Shallows",
+          goal: 6,
+          topColor: "#2ee6f6",
+          midColor: "#0ea5e9",
+          botColor: "#0369a1",
+          sandTop: "#ffe699",
+          sandBot: "#f5b841",
+          rayColor: "rgba(255, 253, 208, 0.22)",
+          coralPalette: ["#ff5e7e", "#ff9f1c", "#a855f7", "#00e5a0", "#38bdf8"],
+          maxJelly: 1,
+          maxPuffer: 0,
+          jellySpeed: 42,
+          bubbleRate: 1.0,
+          friendRate: 0.14
+        },
+        {
+          id: 2,
+          name: "Coral Candy Garden",
+          goal: 8,
+          topColor: "#38efcf",
+          midColor: "#06b6d4",
+          botColor: "#0c4a6e",
+          sandTop: "#ffd4b8",
+          sandBot: "#ff9b71",
+          rayColor: "rgba(255, 240, 215, 0.22)",
+          coralPalette: ["#ff3b9a", "#ffbe0b", "#8338ec", "#06d6a0", "#ff6b35"],
+          maxJelly: 2,
+          maxPuffer: 1,
+          jellySpeed: 52,
+          bubbleRate: 0.9,
+          friendRate: 0.2
+        },
+        {
+          id: 3,
+          name: "Emerald Kelp Cove",
+          goal: 10,
+          topColor: "#4ade80",
+          midColor: "#14b8a6",
+          botColor: "#0f766e",
+          sandTop: "#fef08a",
+          sandBot: "#eab308",
+          rayColor: "rgba(240, 255, 195, 0.24)",
+          coralPalette: ["#ff5e7e", "#a3e635", "#facc15", "#fb7185", "#22d3ee"],
+          maxJelly: 2,
+          maxPuffer: 1,
+          jellySpeed: 58,
+          bubbleRate: 0.85,
+          friendRate: 0.24
+        },
+        {
+          id: 4,
+          name: "Glowing Jelly Lagoon",
+          goal: 12,
+          topColor: "#60a5fa",
+          midColor: "#6366f1",
+          botColor: "#3b0764",
+          sandTop: "#e9d5ff",
+          sandBot: "#a855f7",
+          rayColor: "rgba(165, 243, 252, 0.22)",
+          coralPalette: ["#f472b6", "#22d3ee", "#fde047", "#c084fc", "#34d399"],
+          maxJelly: 3,
+          maxPuffer: 1,
+          jellySpeed: 64,
+          bubbleRate: 0.78,
+          friendRate: 0.25
+        },
+        {
+          id: 5,
+          name: "Rainbow Prism Reef",
+          goal: 14,
+          topColor: "#38bdf8",
+          midColor: "#8b5cf6",
+          botColor: "#1d4ed8",
+          sandTop: "#fff3b0",
+          sandBot: "#ff758f",
+          rayColor: "rgba(255, 255, 255, 0.26)",
+          coralPalette: ["#ff3b9a", "#ff9f1c", "#ffe600", "#00f5d4", "#9b5de5"],
+          maxJelly: 3,
+          maxPuffer: 2,
+          jellySpeed: 68,
+          bubbleRate: 0.7,
+          friendRate: 0.3
+        }
+      ];
+
+      const CHILL_THEME = REEFS[0];
+
+      const POP_WORDS = ["YAY!", "SUPER!", "POP!", "NICE!", "SPLASH!", "AWESOME!"];
+      const PEARL_COLORS = [
+        { core: "#ffffff", glow: "#ff7eb6", ring: "#ff3b9a" },
+        { core: "#fffbeb", glow: "#ffd60a", ring: "#ff9f1c" },
+        { core: "#f0fdfa", glow: "#22d3ee", ring: "#06b6d4" },
+        { core: "#faf5ff", glow: "#c084fc", ring: "#9333ea" },
+        { core: "#f0fdf4", glow: "#4ade80", ring: "#10b981" }
+      ];
+
+      /* =====================================================================
+         DOM REFERENCES
+      ===================================================================== */
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+
+      const hudEl = document.getElementById("hud");
+      const heartsPill = document.getElementById("hearts-pill");
+      const stagePill = document.getElementById("stage-pill");
+      const goalLabel = document.getElementById("goal-label");
+      const goalCount = document.getElementById("goal-count");
+      const goalFill = document.getElementById("goal-fill");
+      const scoreText = document.getElementById("score-text");
+      const feverBanner = document.getElementById("fever-banner");
+      const reefToast = document.getElementById("reef-toast");
+      const toastKicker = document.getElementById("toast-kicker");
+      const toastName = document.getElementById("toast-name");
+      const toastGoal = document.getElementById("toast-goal");
+
+      const titleOverlay = document.getElementById("title-overlay");
+      const exitOverlay = document.getElementById("exit-overlay");
+      const levelOverlay = document.getElementById("level-overlay");
+      const victoryOverlay = document.getElementById("victory-overlay");
+      const gameoverOverlay = document.getElementById("gameover-overlay");
+      const pauseOverlay = document.getElementById("pause-overlay");
+
+      const btnMute = document.getElementById("btn-mute");
+      const btnPause = document.getElementById("btn-pause");
+      const fishPickerEl = document.getElementById("fish-picker");
+
+      /* =====================================================================
+         GAME STATE
+      ===================================================================== */
+      const state = {
+        screen: "title", // title | playing | levelComplete | victory | gameover | paused
+        mode: "adventure", // adventure | chill
+        selectedFishIdx: 0,
+        reefIdx: 0,
+        score: 0,
+        hearts: 5,
+        maxHearts: 5,
+        pearlsInStage: 0,
+        totalPearls: 0,
+        totalFriends: 0,
+        streak: 0,
+        streakTimer: 0,
+        crownUnlocked: false,
+        feverTimer: 0,
+        toastTimer: 0,
+        shakeTimer: 0,
+        shakeIntensity: 0,
+        tutorialAlpha: 1,
+        hasMoved: false,
+        runId: 0,
+        time: 0,
+        width: 900,
+        height: 600,
+        dpr: 1
+      };
+
+      const player = {
+        x: 450,
+        y: 300,
+        vx: 0,
+        vy: 0,
+        facing: 1,
+        flipScale: 1,
+        angle: 0,
+        radius: 36,
+        tailPhase: 0,
+        blinkTimer: 2.2,
+        blinking: false,
+        chompTimer: 0,
+        dizzyTimer: 0,
+        invulnTimer: 0,
+        dashTimer: 0,
+        dashCooldown: 0,
+        rainbowHue: 0
+      };
+
+      const input = {
+        pointerActive: false,
+        touchDragging: false,
+        lastClientX: -999,
+        lastClientY: -999,
+        x: 450,
+        y: 300,
+        keys: { up: false, down: false, left: false, right: false }
+      };
+
+      let corals = [];
+      let bgFish = [];
+      let titleFish = [];
+      let ambientBubbles = [];
+      let ripples = [];
+      let pearls = [];
+      let treasureBubbles = [];
+      let guppies = [];
+      let friends = [];
+      let rainbowStars = [];
+      let jellyfish = [];
+      let puffers = [];
+      let particles = [];
+      let popups = [];
+      let rainbowTrail = [];
+
+      let pearlSpawnTimer = 0;
+      let bubbleSpawnTimer = 0;
+      let guppySpawnTimer = 0;
+      let starSpawnTimer = 0;
+      let obstacleSpawnTimer = 0;
+
+      /* =====================================================================
+         HELPERS
+      ===================================================================== */
+      function rand(min, max) {
+        return min + Math.random() * (max - min);
+      }
+
+      function clamp(v, min, max) {
+        return Math.max(min, Math.min(max, v));
+      }
+
+      function dist(x1, y1, x2, y2) {
+        return Math.hypot(x2 - x1, y2 - y1);
+      }
+
+      function currentTheme() {
+        if (state.mode === "chill") return CHILL_THEME;
+        return REEFS[clamp(state.reefIdx, 0, REEFS.length - 1)];
+      }
+
+      function currentFish() {
+        return FISH_TYPES[state.selectedFishIdx] || FISH_TYPES[0];
+      }
+
+      function playBounds() {
+        const top = 76;
+        const bottom = Math.max(top + 120, state.height - 64);
+        const left = 36;
+        const right = Math.max(left + 120, state.width - 36);
+        return { top, bottom, left, right };
+      }
+
+      /* =====================================================================
+         SCENERY GENERATION (Corals, Seaweed, Background Fish, Bubbles)
+      ===================================================================== */
+      function buildScenery() {
+        const theme = currentTheme();
+        const w = state.width;
+        const h = state.height;
+
+        corals = [];
+        const count = Math.max(12, Math.floor(w / 68));
+        for (let i = 0; i < count; i++) {
+          const x = (i + 0.5) * (w / count) + rand(-24, 24);
+          const kindRoll = Math.random();
+          const kind = kindRoll < 0.36 ? "branch" : kindRoll < 0.68 ? "kelp" : kindRoll < 0.86 ? "fan" : "starfish";
+          corals.push({
+            x,
+            y: h - rand(8, 28),
+            kind,
+            scale: rand(0.95, 1.48),
+            color: theme.coralPalette[i % theme.coralPalette.length],
+            color2: theme.coralPalette[(i + 2) % theme.coralPalette.length],
+            phase: rand(0, Math.PI * 2),
+            blades: Math.floor(rand(3, 6))
+          });
+        }
+
+        bgFish = [];
+        const bgCount = 7;
+        for (let i = 0; i < bgCount; i++) {
+          bgFish.push({
+            x: rand(0, w),
+            y: rand(95, Math.max(150, h - 150)),
+            speed: rand(18, 42) * (Math.random() < 0.5 ? 1 : -1),
+            size: rand(10, 19),
+            color: theme.coralPalette[i % theme.coralPalette.length],
+            phase: rand(0, Math.PI * 2),
+            alpha: rand(0.22, 0.38)
+          });
+        }
+
+        titleFish = FISH_TYPES.map((fish, i) => ({
+          fishIdx: i,
+          x: rand(80, Math.max(160, w - 80)),
+          y: rand(95, Math.max(160, h - 120)),
+          vx: (i % 2 === 0 ? 1 : -1) * rand(44, 72),
+          scale: rand(0.85, 1.08),
+          phase: rand(0, Math.PI * 2),
+          tailPhase: rand(0, 6.28)
+        }));
+
+        ambientBubbles = [];
+        for (let i = 0; i < 22; i++) {
+          ambientBubbles.push({
+            x: rand(10, w - 10),
+            y: rand(60, h),
+            r: rand(3, 10),
+            vy: rand(18, 45),
+            wobble: rand(0, Math.PI * 2)
+          });
+        }
+      }
+
+      function refreshCoralColors() {
+        const theme = currentTheme();
+        corals.forEach((c, i) => {
+          c.color = theme.coralPalette[i % theme.coralPalette.length];
+          c.color2 = theme.coralPalette[(i + 2) % theme.coralPalette.length];
+        });
+      }
+
+      /* =====================================================================
+         DRAWING: ADORABLE EXPRESSIVE FISH (Used in Game & Picker!)
+      ===================================================================== */
+      function drawCuteFish(targetCtx, opts) {
+        const {
+          x, y, radius, fish, facing = 1, flipScale = 1, angle = 0,
+          tailPhase = 0, blinking = false, chomp = false, dizzy = false,
+          crowned = false, fever = false, rainbowHue = 0, invulnFlash = false
+        } = opts;
+
+        targetCtx.save();
+        targetCtx.translate(x, y);
+        targetCtx.rotate(angle);
+
+        // Smooth horizontal flip without turning upside down
+        const sx = facing * (Math.abs(flipScale) < 0.25 ? 0.25 : Math.abs(flipScale));
+        targetCtx.scale(sx, 1);
+
+        if (invulnFlash) {
+          targetCtx.globalAlpha = 0.55;
+        }
+
+        const r = radius;
+        const tailWag = Math.sin(tailPhase) * 0.26;
+        const finWag = Math.sin(tailPhase * 1.15 + 0.8) * 0.2;
+
+        // Rainbow Fever Aura
+        if (fever) {
+          const aura = targetCtx.createRadialGradient(0, 0, r * 0.5, 0, 0, r * 2.15);
+          aura.addColorStop(0, `hsla(${rainbowHue}, 100%, 70%, 0.55)`);
+          aura.addColorStop(0.6, `hsla(${(rainbowHue + 90) % 360}, 100%, 62%, 0.28)`);
+          aura.addColorStop(1, "rgba(255,255,255,0)");
+          targetCtx.fillStyle = aura;
+          targetCtx.beginPath();
+          targetCtx.arc(0, 0, r * 2.15, 0, Math.PI * 2);
+          targetCtx.fill();
+        }
+
+        // Tail Fin
+        targetCtx.save();
+        targetCtx.translate(-r * 0.92, 0);
+        targetCtx.rotate(tailWag);
+        targetCtx.fillStyle = fever ? `hsl(${(rainbowHue + 40) % 360}, 95%, 62%)` : fish.finColor;
+        targetCtx.strokeStyle = "rgba(255,255,255,0.85)";
+        targetCtx.lineWidth = Math.max(1.8, r * 0.08);
+        targetCtx.beginPath();
+        targetCtx.moveTo(4, 0);
+        targetCtx.quadraticCurveTo(-r * 0.62, -r * 0.78, -r * 0.86, -r * 0.54);
+        targetCtx.quadraticCurveTo(-r * 0.55, 0, -r * 0.86, r * 0.54);
+        targetCtx.quadraticCurveTo(-r * 0.62, r * 0.78, 4, 0);
+        targetCtx.closePath();
+        targetCtx.fill();
+        targetCtx.stroke();
+        targetCtx.restore();
+
+        // Top Dorsal Fin
+        targetCtx.save();
+        targetCtx.fillStyle = fever ? `hsl(${(rainbowHue + 120) % 360}, 95%, 60%)` : fish.finColor;
+        targetCtx.strokeStyle = "rgba(255,255,255,0.85)";
+        targetCtx.lineWidth = Math.max(1.6, r * 0.075);
+        targetCtx.beginPath();
+        targetCtx.moveTo(-r * 0.45, -r * 0.58);
+        targetCtx.quadraticCurveTo(-r * 0.05, -r * 1.25, r * 0.42, -r * 0.62);
+        targetCtx.closePath();
+        targetCtx.fill();
+        targetCtx.stroke();
+        targetCtx.restore();
+
+        // Bottom Little Fin
+        targetCtx.save();
+        targetCtx.fillStyle = fever ? `hsl(${(rainbowHue + 200) % 360}, 95%, 60%)` : fish.finColor;
+        targetCtx.beginPath();
+        targetCtx.moveTo(-r * 0.2, r * 0.58);
+        targetCtx.quadraticCurveTo(0, r * 1.05, r * 0.28, r * 0.62);
+        targetCtx.closePath();
+        targetCtx.fill();
+        targetCtx.restore();
+
+        // Main Plump Body
+        const bodyGrad = targetCtx.createRadialGradient(r * 0.12, -r * 0.35, r * 0.15, 0, 0, r * 1.3);
+        if (fever) {
+          bodyGrad.addColorStop(0, "#ffffff");
+          bodyGrad.addColorStop(0.35, `hsl(${rainbowHue}, 95%, 66%)`);
+          bodyGrad.addColorStop(1, `hsl(${(rainbowHue + 65) % 360}, 90%, 52%)`);
+        } else {
+          bodyGrad.addColorStop(0, fish.bellyColor);
+          bodyGrad.addColorStop(0.75, fish.bodyColor);
+          bodyGrad.addColorStop(1, fish.bodyColor);
+        }
+
+        targetCtx.fillStyle = bodyGrad;
+        targetCtx.beginPath();
+        targetCtx.ellipse(0, 0, r * 1.08, r * 0.78, 0, 0, Math.PI * 2);
+        targetCtx.fill();
+
+        // Clip body for colorful stripes/spots
+        targetCtx.save();
+        targetCtx.beginPath();
+        targetCtx.ellipse(0, 0, r * 1.06, r * 0.76, 0, 0, Math.PI * 2);
+        targetCtx.clip();
+
+        // Soft lighter belly
+        targetCtx.fillStyle = "rgba(255, 255, 255, 0.28)";
+        targetCtx.beginPath();
+        targetCtx.ellipse(r * 0.05, r * 0.48, r * 0.85, r * 0.42, 0, 0, Math.PI * 2);
+        targetCtx.fill();
+
+        if (fish.pattern === "clown") {
+          // Crisp clownfish stripes
+          const drawStripe = (sxPos, width) => {
+            targetCtx.fillStyle = fish.accentColor;
+            targetCtx.fillRect(sxPos - width / 2 - 2.5, -r, width + 5, r * 2);
+            targetCtx.fillStyle = fish.stripeColor;
+            targetCtx.fillRect(sxPos - width / 2, -r, width, r * 2);
+          };
+          drawStripe(-r * 0.46, r * 0.2);
+          drawStripe(r * 0.08, r * 0.22);
+        } else if (fish.pattern === "tang") {
+          // Vibrant wavy ocean stripe
+          targetCtx.strokeStyle = fish.stripeColor;
+          targetCtx.lineWidth = r * 0.22;
+          targetCtx.lineCap = "round";
+          targetCtx.beginPath();
+          targetCtx.moveTo(-r * 0.7, -r * 0.12);
+          targetCtx.quadraticCurveTo(-r * 0.1, -r * 0.55, r * 0.45, -r * 0.18);
+          targetCtx.stroke();
+          targetCtx.fillStyle = fish.accentColor;
+          targetCtx.beginPath();
+          targetCtx.arc(-r * 0.45, -r * 0.35, r * 0.12, 0, Math.PI * 2);
+          targetCtx.fill();
+        } else if (fish.pattern === "butterfly") {
+          targetCtx.fillStyle = fish.stripeColor;
+          targetCtx.fillRect(-r * 0.26, -r, r * 0.22, r * 2);
+          targetCtx.fillStyle = "rgba(255,255,255,0.8)";
+          targetCtx.fillRect(-r * 0.02, -r, r * 0.14, r * 2);
+        } else {
+          // Cute cheerful polka dots
+          const dots = [
+            [-0.55, -0.22, 0.13],
+            [-0.25, 0.2, 0.11],
+            [-0.15, -0.35, 0.1],
+            [-0.62, 0.2, 0.09]
+          ];
+          targetCtx.fillStyle = fish.stripeColor;
+          dots.forEach(([dx, dy, dr]) => {
+            targetCtx.beginPath();
+            targetCtx.arc(dx * r, dy * r, dr * r, 0, Math.PI * 2);
+            targetCtx.fill();
+          });
+        }
+
+        // Glossy underwater specular highlight on top of fish
+        targetCtx.fillStyle = "rgba(255, 255, 255, 0.36)";
+        targetCtx.beginPath();
+        targetCtx.ellipse(r * 0.1, -r * 0.42, r * 0.62, r * 0.2, -0.15, 0, Math.PI * 2);
+        targetCtx.fill();
+        targetCtx.restore();
+
+        // Clean white storybook outline around body
+        targetCtx.strokeStyle = fever ? "#ffffff" : "rgba(255, 255, 255, 0.9)";
+        targetCtx.lineWidth = Math.max(2, r * 0.09);
+        targetCtx.beginPath();
+        targetCtx.ellipse(0, 0, r * 1.08, r * 0.78, 0, 0, Math.PI * 2);
+        targetCtx.stroke();
+
+        // Side Pectoral Fin (wiggles playfully!)
+        targetCtx.save();
+        targetCtx.translate(-r * 0.05, r * 0.15);
+        targetCtx.rotate(finWag);
+        targetCtx.fillStyle = fever ? `hsl(${(rainbowHue + 280) % 360}, 95%, 65%)` : fish.finColor;
+        targetCtx.strokeStyle = "rgba(255,255,255,0.85)";
+        targetCtx.lineWidth = Math.max(1.4, r * 0.06);
+        targetCtx.beginPath();
+        targetCtx.ellipse(-r * 0.12, 0, r * 0.3, r * 0.18, -0.35, 0, Math.PI * 2);
+        targetCtx.fill();
+        targetCtx.stroke();
+        targetCtx.restore();
+
+        // Rosy Cheek
+        targetCtx.fillStyle = fish.cheekColor;
+        targetCtx.globalAlpha = invulnFlash ? 0.35 : 0.55;
+        targetCtx.beginPath();
+        targetCtx.ellipse(r * 0.56, r * 0.18, r * 0.18, r * 0.11, 0, 0, Math.PI * 2);
+        targetCtx.fill();
+        targetCtx.globalAlpha = invulnFlash ? 0.55 : 1;
+
+        // Big Expressive Eye
+        const ex = r * 0.52;
+        const ey = -r * 0.14;
+        const er = r * 0.25;
+
+        targetCtx.fillStyle = "#ffffff";
+        targetCtx.beginPath();
+        targetCtx.arc(ex, ey, er, 0, Math.PI * 2);
+        targetCtx.fill();
+        targetCtx.strokeStyle = "rgba(15, 23, 42, 0.25)";
+        targetCtx.lineWidth = 1.4;
+        targetCtx.stroke();
+
+        if (dizzy) {
+          // Silly dizzy spiral/X eye
+          targetCtx.strokeStyle = "#1e293b";
+          targetCtx.lineWidth = Math.max(2, r * 0.08);
+          targetCtx.lineCap = "round";
+          const s = er * 0.48;
+          targetCtx.beginPath();
+          targetCtx.moveTo(ex - s, ey - s);
+          targetCtx.lineTo(ex + s, ey + s);
+          targetCtx.moveTo(ex + s, ey - s);
+          targetCtx.lineTo(ex - s, ey + s);
+          targetCtx.stroke();
+        } else if (blinking) {
+          targetCtx.strokeStyle = "#103b66";
+          targetCtx.lineWidth = Math.max(2, r * 0.08);
+          targetCtx.lineCap = "round";
+          targetCtx.beginPath();
+          targetCtx.arc(ex, ey + 2, er * 0.55, 0.15 * Math.PI, 0.85 * Math.PI);
+          targetCtx.stroke();
+        } else {
+          // Big shiny pupil with cute double catchlight
+          targetCtx.fillStyle = "#0f172a";
+          targetCtx.beginPath();
+          targetCtx.arc(ex + er * 0.22, ey + er * 0.02, er * 0.56, 0, Math.PI * 2);
+          targetCtx.fill();
+
+          targetCtx.fillStyle = "#ffffff";
+          targetCtx.beginPath();
+          targetCtx.arc(ex + er * 0.38, ey - er * 0.22, er * 0.24, 0, Math.PI * 2);
+          targetCtx.fill();
+          targetCtx.beginPath();
+          targetCtx.arc(ex + er * 0.05, ey + er * 0.24, er * 0.11, 0, Math.PI * 2);
+          targetCtx.fill();
+        }
+
+        // Happy Smile or Excited Chomp!
+        targetCtx.strokeStyle = "#103b66";
+        targetCtx.lineWidth = Math.max(2, r * 0.08);
+        targetCtx.lineCap = "round";
+        if (chomp) {
+          targetCtx.fillStyle = "#ff4d6d";
+          targetCtx.beginPath();
+          targetCtx.arc(r * 0.92, r * 0.14, r * 0.15, 0, Math.PI * 2);
+          targetCtx.fill();
+          targetCtx.stroke();
+        } else {
+          targetCtx.beginPath();
+          targetCtx.arc(r * 0.72, r * 0.16, r * 0.2, 0.15 * Math.PI, 0.78 * Math.PI);
+          targetCtx.stroke();
+        }
+
+        // Golden Champion Crown!
+        if (crowned) {
+          targetCtx.save();
+          targetCtx.translate(r * 0.18, -r * 0.78);
+          targetCtx.rotate(0.14);
+          const cw = r * 0.56;
+          const ch = r * 0.38;
+          targetCtx.fillStyle = "#ffd60a";
+          targetCtx.strokeStyle = "#ffffff";
+          targetCtx.lineWidth = 2;
+          targetCtx.beginPath();
+          targetCtx.moveTo(-cw * 0.5, 0);
+          targetCtx.lineTo(-cw * 0.62, -ch);
+          targetCtx.lineTo(-cw * 0.2, -ch * 0.45);
+          targetCtx.lineTo(0, -ch * 1.15);
+          targetCtx.lineTo(cw * 0.2, -ch * 0.45);
+          targetCtx.lineTo(cw * 0.62, -ch);
+          targetCtx.lineTo(cw * 0.5, 0);
+          targetCtx.closePath();
+          targetCtx.fill();
+          targetCtx.stroke();
+
+          // Crown jewel
+          targetCtx.fillStyle = "#ff3b9a";
+          targetCtx.beginPath();
+          targetCtx.arc(0, -ch * 0.28, r * 0.09, 0, Math.PI * 2);
+          targetCtx.fill();
+          targetCtx.restore();
+        }
+
+        targetCtx.restore();
+      }
+
+      /* =====================================================================
+         DRAWING: REEF ENVIRONMENT, COLLECTIBLES & OBSTACLES
+      ===================================================================== */
+      function drawOceanBackground(theme) {
+        const w = state.width;
+        const h = state.height;
+        const t = state.time;
+
+        // Vibrant sunlit water gradient
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, theme.topColor);
+        grad.addColorStop(0.55, theme.midColor);
+        grad.addColorStop(1, theme.botColor);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Shimmering animated sunbeams from the surface
+        ctx.save();
+        for (let i = 0; i < 6; i++) {
+          const baseX = (i + 0.35) * (w / 5.5) + Math.sin(t * 0.55 + i * 1.3) * 32;
+          const beamW = 54 + Math.sin(t * 0.8 + i) * 16;
+          const beamGrad = ctx.createLinearGradient(baseX, 0, baseX + 80, h * 0.85);
+          beamGrad.addColorStop(0, theme.rayColor);
+          beamGrad.addColorStop(1, "rgba(255,255,255,0)");
+          ctx.fillStyle = beamGrad;
+          ctx.beginPath();
+          ctx.moveTo(baseX - beamW * 0.45, 0);
+          ctx.lineTo(baseX + beamW * 0.45, 0);
+          ctx.lineTo(baseX + beamW * 1.6 + 75, h * 0.9);
+          ctx.lineTo(baseX - beamW * 0.25 + 75, h * 0.9);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Soft sparkling water surface waves at top
+        ctx.save();
+        ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        for (let x = 0; x <= w + 30; x += 30) {
+          const y = 26 + Math.sin(x * 0.015 + t * 2.2) * 6 + Math.cos(x * 0.028 - t * 1.5) * 4;
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(w, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        // Distant colorful silhouette fish for underwater depth
+        bgFish.forEach((bf) => {
+          ctx.save();
+          ctx.globalAlpha = bf.alpha;
+          ctx.translate(bf.x, bf.y + Math.sin(t * 2 + bf.phase) * 6);
+          if (bf.speed < 0) ctx.scale(-1, 1);
+          ctx.fillStyle = bf.color;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, bf.size, bf.size * 0.56, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(-bf.size * 0.85, 0);
+          ctx.lineTo(-bf.size * 1.45, -bf.size * 0.45);
+          ctx.lineTo(-bf.size * 1.45, bf.size * 0.45);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        });
+
+        // Ambient rising bubbles
+        ambientBubbles.forEach((b) => {
+          ctx.save();
+          const bx = b.x + Math.sin(t * 2.1 + b.wobble) * 8;
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.42)";
+          ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(bx, b.y, b.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "rgba(255, 255, 255, 0.65)";
+          ctx.beginPath();
+          ctx.arc(bx - b.r * 0.32, b.y - b.r * 0.32, b.r * 0.24, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        // Rolling sunny sandy ocean floor
+        ctx.save();
+        const sandH = 54;
+        const sandGrad = ctx.createLinearGradient(0, h - sandH, 0, h);
+        sandGrad.addColorStop(0, theme.sandTop);
+        sandGrad.addColorStop(1, theme.sandBot);
+        ctx.fillStyle = sandGrad;
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        ctx.lineTo(0, h - 32);
+        for (let x = 0; x <= w + 40; x += 40) {
+          const y = h - 34 + Math.sin(x * 0.012 + 1.2) * 11;
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(w, h);
+        ctx.closePath();
+        ctx.fill();
+
+        // Cute sand dots / pebbles
+        ctx.fillStyle = "rgba(255, 255, 255, 0.28)";
+        for (let i = 0; i < 16; i++) {
+          const px = ((i * 97 + 33) % Math.max(100, w));
+          const py = h - 10 - (i % 3) * 7;
+          ctx.beginPath();
+          ctx.ellipse(px, py, 5 + (i % 3) * 2, 3, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Vibrant swaying corals, kelp, fans & smiley starfish
+        corals.forEach((c) => {
+          drawCoralItem(c, t);
+        });
+      }
+
+      function drawCoralItem(c, t) {
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.scale(c.scale, c.scale);
+        const sway = Math.sin(t * 1.8 + c.phase) * 6;
+
+        if (c.kind === "branch") {
+          ctx.strokeStyle = c.color;
+          ctx.lineWidth = 10;
+          ctx.lineCap = "round";
+          // Main stem
+          ctx.beginPath();
+          ctx.moveTo(0, 12);
+          ctx.quadraticCurveTo(sway * 0.4, -18, sway * 0.6, -46);
+          ctx.stroke();
+          // Left branch
+          ctx.beginPath();
+          ctx.moveTo(sway * 0.25, -14);
+          ctx.quadraticCurveTo(-18 + sway * 0.4, -26, -24 + sway * 0.5, -42);
+          ctx.stroke();
+          // Right branch
+          ctx.beginPath();
+          ctx.moveTo(sway * 0.35, -22);
+          ctx.quadraticCurveTo(18 + sway * 0.5, -34, 22 + sway * 0.6, -50);
+          ctx.stroke();
+          // Bright tips
+          ctx.fillStyle = "rgba(255,255,255,0.5)";
+          [[-24 + sway * 0.5, -42], [sway * 0.6, -46], [22 + sway * 0.6, -50]].forEach(([tx, ty]) => {
+            ctx.beginPath();
+            ctx.arc(tx, ty, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        } else if (c.kind === "kelp") {
+          for (let b = 0; b < c.blades; b++) {
+            const offset = (b - (c.blades - 1) / 2) * 11;
+            const bSway = Math.sin(t * 2.1 + c.phase + b * 0.9) * 10;
+            ctx.strokeStyle = b % 2 === 0 ? c.color : c.color2;
+            ctx.lineWidth = 7;
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.moveTo(offset, 12);
+            ctx.bezierCurveTo(
+              offset + bSway, -18,
+              offset - bSway, -48,
+              offset + bSway * 1.2, -112 - (b % 2) * 20
+            );
+            ctx.stroke();
+          }
+        } else if (c.kind === "fan") {
+          ctx.fillStyle = c.color;
+          ctx.globalAlpha = 0.9;
+          ctx.beginPath();
+          ctx.arc(sway * 0.25, -16, 24, Math.PI, 0);
+          ctx.lineTo(0, 10);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = "rgba(255,255,255,0.45)";
+          ctx.lineWidth = 2;
+          for (let a = -0.7; a <= 0.71; a += 0.35) {
+            ctx.beginPath();
+            ctx.moveTo(0, 4);
+            ctx.lineTo(Math.sin(a) * 20 + sway * 0.2, -14 - Math.cos(a) * 16);
+            ctx.stroke();
+          }
+        } else {
+          // Cute smiley starfish resting on the sand!
+          ctx.translate(0, -2);
+          ctx.rotate(Math.sin(t + c.phase) * 0.06);
+          ctx.fillStyle = c.color;
+          ctx.strokeStyle = "rgba(255,255,255,0.85)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          for (let i = 0; i < 10; i++) {
+            const ang = (i * Math.PI) / 5 - Math.PI / 2;
+            const rad = i % 2 === 0 ? 16 : 7;
+            const sx = Math.cos(ang) * rad;
+            const sy = Math.sin(ang) * rad;
+            if (i === 0) ctx.moveTo(sx, sy);
+            else ctx.lineTo(sx, sy);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          // Tiny happy face on starfish
+          ctx.fillStyle = "#103b66";
+          ctx.beginPath();
+          ctx.arc(-3.5, -1, 1.5, 0, Math.PI * 2);
+          ctx.arc(3.5, -1, 1.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#103b66";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(0, 1.2, 3, 0.15 * Math.PI, 0.85 * Math.PI);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawPearl(p) {
+        const t = state.time;
+        const bob = Math.sin(t * 3.2 + p.phase) * 5;
+        const pulse = 1 + Math.sin(t * 4.5 + p.phase) * 0.08;
+        const y = p.y + bob;
+
+        ctx.save();
+        ctx.translate(p.x, y);
+        ctx.scale(pulse * p.spawnScale, pulse * p.spawnScale);
+
+        // Outer shimmering glow
+        const glow = ctx.createRadialGradient(0, 0, p.r * 0.2, 0, 0, p.r * 2.1);
+        glow.addColorStop(0, p.palette.glow);
+        glow.addColorStop(0.55, p.palette.ring + "55");
+        glow.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.r * 2.1, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Iridescent pearl orb
+        const orb = ctx.createRadialGradient(-p.r * 0.32, -p.r * 0.32, p.r * 0.12, 0, 0, p.r);
+        orb.addColorStop(0, "#ffffff");
+        orb.addColorStop(0.55, p.palette.glow);
+        orb.addColorStop(1, p.palette.ring);
+        ctx.fillStyle = orb;
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Specular sparkle highlight
+        ctx.fillStyle = "rgba(255,255,255,0.92)";
+        ctx.beginPath();
+        ctx.ellipse(-p.r * 0.32, -p.r * 0.34, p.r * 0.32, p.r * 0.18, -0.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Orbiting tiny twinkle star
+        const orbitAng = t * 2.8 + p.phase;
+        const ox = Math.cos(orbitAng) * (p.r + 7);
+        const oy = Math.sin(orbitAng) * (p.r + 5);
+        drawMiniStar(ctx, ox, oy, 5, "#ffffff");
+
+        ctx.restore();
+      }
+
+      function drawMiniStar(targetCtx, x, y, size, color) {
+        targetCtx.save();
+        targetCtx.translate(x, y);
+        targetCtx.fillStyle = color;
+        targetCtx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const ang = (i * Math.PI) / 4;
+          const rad = i % 2 === 0 ? size : size * 0.34;
+          const sx = Math.cos(ang) * rad;
+          const sy = Math.sin(ang) * rad;
+          if (i === 0) targetCtx.moveTo(sx, sy);
+          else targetCtx.lineTo(sx, sy);
+        }
+        targetCtx.closePath();
+        targetCtx.fill();
+        targetCtx.restore();
+      }
+
+      function drawTreasureBubble(b) {
+        const t = state.time;
+        const wobbleX = Math.sin(t * 3 + b.phase) * 5;
+        ctx.save();
+        ctx.translate(b.x + wobbleX, b.y);
+        ctx.scale(b.spawnScale, b.spawnScale);
+
+        // Translucent rainbow soap bubble
+        const grad = ctx.createRadialGradient(-b.r * 0.3, -b.r * 0.3, b.r * 0.1, 0, 0, b.r);
+        grad.addColorStop(0, "rgba(255,255,255,0.52)");
+        grad.addColorStop(0.55, `hsla(${(t * 90 + b.hue) % 360}, 95%, 72%, 0.24)`);
+        grad.addColorStop(1, `hsla(${(t * 90 + b.hue + 120) % 360}, 95%, 65%, 0.65)`);
+
+        ctx.fillStyle = grad;
+        ctx.strokeStyle = "rgba(255,255,255,0.88)";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, b.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Inside treasure: golden star, bonus pearl, or healing heart!
+        if (b.reward === "heart") {
+          const hr = b.r * 0.44;
+          ctx.fillStyle = "#ff4d6d";
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(0, hr * 0.9);
+          ctx.bezierCurveTo(-hr * 1.4, -hr * 0.1, -hr * 0.8, -hr * 1.2, 0, -hr * 0.35);
+          ctx.bezierCurveTo(hr * 0.8, -hr * 1.2, hr * 1.4, -hr * 0.1, 0, hr * 0.9);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else if (b.reward === "pearl") {
+          const pr = b.r * 0.42;
+          const pg = ctx.createRadialGradient(-pr * 0.3, -pr * 0.3, 1, 0, 0, pr);
+          pg.addColorStop(0, "#ffffff");
+          pg.addColorStop(0.6, "#7dd3fc");
+          pg.addColorStop(1, "#ff3b9a");
+          ctx.fillStyle = pg;
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, pr, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          drawFiveStar(ctx, 0, 0, b.r * 0.48, "#ffd60a", "#ffffff");
+        }
+
+        // Curved shine arc
+        ctx.strokeStyle = "rgba(255,255,255,0.85)";
+        ctx.lineWidth = 3;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.arc(0, 0, b.r * 0.72, -Math.PI * 0.85, -Math.PI * 0.52);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawFiveStar(targetCtx, x, y, r, fill, stroke) {
+        targetCtx.save();
+        targetCtx.translate(x, y);
+        targetCtx.fillStyle = fill;
+        targetCtx.strokeStyle = stroke;
+        targetCtx.lineWidth = 2.2;
+        targetCtx.lineJoin = "round";
+        targetCtx.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const ang = (i * Math.PI) / 5 - Math.PI / 2;
+          const rad = i % 2 === 0 ? r : r * 0.46;
+          const sx = Math.cos(ang) * rad;
+          const sy = Math.sin(ang) * rad;
+          if (i === 0) targetCtx.moveTo(sx, sy);
+          else targetCtx.lineTo(sx, sy);
+        }
+        targetCtx.closePath();
+        targetCtx.fill();
+        if (stroke) targetCtx.stroke();
+        targetCtx.restore();
+      }
+
+      function drawRainbowStar(s) {
+        const t = state.time;
+        const pulse = 1 + Math.sin(t * 6) * 0.14;
+        ctx.save();
+        ctx.translate(s.x, s.y);
+        ctx.rotate(Math.sin(t * 2.5) * 0.25);
+        ctx.scale(pulse * s.spawnScale, pulse * s.spawnScale);
+
+        const hue = (t * 180) % 360;
+        const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, s.r * 2.3);
+        glow.addColorStop(0, `hsla(${hue}, 100%, 70%, 0.75)`);
+        glow.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(0, 0, s.r * 2.3, 0, Math.PI * 2);
+        ctx.fill();
+
+        drawFiveStar(ctx, 0, 0, s.r, `hsl(${hue}, 98%, 62%)`, "#ffffff");
+
+        // Cute winking smile on the rainbow star
+        ctx.fillStyle = "#103b66";
+        ctx.beginPath();
+        ctx.arc(-4.5, -1, 2, 0, Math.PI * 2);
+        ctx.arc(4.5, -1, 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#103b66";
+        ctx.lineWidth = 1.8;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.arc(0, 2, 4, 0.1 * Math.PI, 0.9 * Math.PI);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawFriendGuppy(g, idx) {
+        const t = state.time;
+        const palette = ["#ff3b9a", "#00f5d4", "#ffd60a", "#a855f7", "#ff7b54"];
+        const col = palette[idx % palette.length];
+        ctx.save();
+        ctx.translate(g.x, g.y);
+        const dir = g.facing || 1;
+        ctx.scale(dir, 1);
+        const wag = Math.sin(t * 14 + idx) * 0.28;
+
+        // Tiny wagging tail
+        ctx.save();
+        ctx.translate(-10, 0);
+        ctx.rotate(wag);
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.moveTo(2, 0);
+        ctx.lineTo(-9, -6);
+        ctx.lineTo(-9, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        // Cute tiny round guppy body
+        ctx.fillStyle = col;
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 12, 8.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Tiny happy eye
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(5, -1.5, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#103b66";
+        ctx.beginPath();
+        ctx.arc(6, -1.5, 1.7, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function drawJellyfish(j) {
+        const t = state.time;
+        const pulse = Math.sin(t * 3.8 + j.phase);
+        const scaleX = 1 + pulse * 0.1;
+        const scaleY = 1 - pulse * 0.08;
+
+        ctx.save();
+        ctx.translate(j.x, j.y);
+        ctx.globalAlpha = j.spawnScale;
+        ctx.scale(scaleX * j.spawnScale, scaleY * j.spawnScale);
+
+        // Soft bioluminescent glow
+        const glow = ctx.createRadialGradient(0, -4, 6, 0, 0, j.r * 1.9);
+        glow.addColorStop(0, j.color + "66");
+        glow.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(0, 0, j.r * 1.9, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Wiggly curly tentacles
+        ctx.strokeStyle = j.tentacleColor;
+        ctx.lineWidth = 4;
+        ctx.lineCap = "round";
+        for (let i = -2; i <= 2; i++) {
+          const tx = i * (j.r * 0.34);
+          const wave = Math.sin(t * 5 + j.phase + i * 1.1) * 7;
+          ctx.beginPath();
+          ctx.moveTo(tx, 4);
+          ctx.quadraticCurveTo(tx + wave, j.r * 0.72, tx - wave * 0.6, j.r * 1.32);
+          ctx.stroke();
+        }
+
+        // Bouncy dome bell
+        const bellGrad = ctx.createRadialGradient(-j.r * 0.25, -j.r * 0.35, 3, 0, 0, j.r * 1.1);
+        bellGrad.addColorStop(0, "#ffffff");
+        bellGrad.addColorStop(0.35, j.color);
+        bellGrad.addColorStop(1, j.rimColor);
+        ctx.fillStyle = bellGrad;
+        ctx.strokeStyle = "rgba(255,255,255,0.88)";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(0, 2, j.r, Math.PI, 0);
+        ctx.quadraticCurveTo(j.r * 0.5, 10, 0, 6);
+        ctx.quadraticCurveTo(-j.r * 0.5, 10, -j.r, 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Cute silly jellyfish face (friendly, never scary!)
+        ctx.fillStyle = "#1e1b4b";
+        ctx.beginPath();
+        ctx.arc(-j.r * 0.28, -j.r * 0.15, 3.2, 0, Math.PI * 2);
+        ctx.arc(j.r * 0.28, -j.r * 0.15, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(-j.r * 0.24, -j.r * 0.22, 1.2, 0, Math.PI * 2);
+        ctx.arc(j.r * 0.32, -j.r * 0.22, 1.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Cute goofy "o" smile
+        ctx.strokeStyle = "#1e1b4b";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, -j.r * 0.02, 4.2, 0.1 * Math.PI, 0.9 * Math.PI);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      // A friendly shark occasionally cruises across the reef as a visual cameo.
+      // It never collides with or harms the player's fish.
+      function drawPassingShark(shark) {
+        const bob = Math.sin(state.time * 2.1 + shark.phase) * 5;
+        const r = shark.size;
+        ctx.save();
+        ctx.translate(shark.x, shark.y + bob);
+        ctx.scale(shark.direction, 1);
+        ctx.globalAlpha = shark.alpha;
+
+        // Tail fin behind the body
+        ctx.fillStyle = "#647f9d";
+        ctx.strokeStyle = "#e7f5ff";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.68, 0);
+        ctx.lineTo(-r * 1.12, -r * 0.48);
+        ctx.lineTo(-r * 1.04, r * 0.42);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        // Dorsal fin
+        ctx.fillStyle = "#587895";
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.18, -r * 0.42);
+        ctx.lineTo(r * 0.10, -r * 1.02);
+        ctx.lineTo(r * 0.48, -r * 0.38);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        // Rounded shark body and pale belly
+        const grad = ctx.createLinearGradient(0, -r * 0.55, 0, r * 0.55);
+        grad.addColorStop(0, "#9bb4c9");
+        grad.addColorStop(0.55, "#6f8da8");
+        grad.addColorStop(1, "#e8f4fa");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r, r * 0.48, 0, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+
+        // Friendly pointed snout, gill marks and eye
+        ctx.fillStyle = "#e8f4fa";
+        ctx.beginPath();
+        ctx.ellipse(r * 0.55, r * 0.20, r * 0.34, r * 0.20, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(35,64,91,.65)";
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath();
+          ctx.moveTo(r * (0.10 + i * 0.13), r * 0.08);
+          ctx.lineTo(r * (0.06 + i * 0.13), r * 0.28);
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#142d45";
+        ctx.beginPath(); ctx.arc(r * 0.48, -r * 0.12, Math.max(2.5, r * 0.055), 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(r * 0.50, -r * 0.15, Math.max(1, r * 0.018), 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      function drawPufferfish(pf) {
+        const t = state.time;
+        const puff = pf.puff; // 0 (calm) to 1 (puffed beach-ball!)
+        const r = pf.r * (1 + puff * 0.34);
+
+        ctx.save();
+        ctx.translate(pf.x, pf.y + Math.sin(t * 3 + pf.phase) * 4);
+        ctx.globalAlpha = pf.spawnScale;
+        ctx.scale(pf.facing * pf.spawnScale, pf.spawnScale);
+
+        // Cute spikes appear gently when puffed
+        if (puff > 0.15) {
+          ctx.save();
+          ctx.globalAlpha = pf.spawnScale * puff;
+          ctx.fillStyle = "#ff9f1c";
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.6;
+          const spikes = 12;
+          for (let i = 0; i < spikes; i++) {
+            const ang = (i * Math.PI * 2) / spikes;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(ang - 0.15) * (r - 2), Math.sin(ang - 0.15) * (r - 2));
+            ctx.lineTo(Math.cos(ang) * (r + 9 * puff), Math.sin(ang) * (r + 9 * puff));
+            ctx.lineTo(Math.cos(ang + 0.15) * (r - 2), Math.sin(ang + 0.15) * (r - 2));
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // Tiny tail
+        ctx.fillStyle = "#ff9f1c";
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.85, 0);
+        ctx.lineTo(-r * 1.32, -r * 0.35);
+        ctx.lineTo(-r * 1.32, r * 0.35);
+        ctx.closePath();
+        ctx.fill();
+
+        // Round bright lime-yellow puffer body
+        const grad = ctx.createRadialGradient(-r * 0.2, -r * 0.25, 3, 0, 0, r);
+        grad.addColorStop(0, "#fff7ad");
+        grad.addColorStop(0.55, puff > 0.4 ? "#ffbe0b" : "#a3e635");
+        grad.addColorStop(1, puff > 0.4 ? "#fb5607" : "#65a30d");
+        ctx.fillStyle = grad;
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Cute polka spots
+        ctx.fillStyle = "rgba(255,255,255,0.45)";
+        [[-r * 0.35, -r * 0.2, 3.5], [-r * 0.15, r * 0.35, 3], [-r * 0.48, r * 0.25, 2.5]].forEach(([sx, sy, sr]) => {
+          ctx.beginPath();
+          ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Big surprised eyes
+        const eyeR = 5 + puff * 2;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(r * 0.38, -r * 0.15, eyeR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#103b66";
+        ctx.beginPath();
+        ctx.arc(r * 0.44, -r * 0.15, eyeR * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Rosy puffed cheeks & silly mouth
+        ctx.fillStyle = "#ff5e7e";
+        ctx.globalAlpha = 0.65 * pf.spawnScale;
+        ctx.beginPath();
+        ctx.arc(r * 0.42, r * 0.18, 4.5 + puff * 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = pf.spawnScale;
+
+        ctx.strokeStyle = "#103b66";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        if (puff > 0.4) {
+          ctx.arc(r * 0.78, r * 0.12, 3.8, 0, Math.PI * 2);
+        } else {
+          ctx.arc(r * 0.64, r * 0.12, 4, 0.1 * Math.PI, 0.85 * Math.PI);
+        }
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      /* =====================================================================
+         PARTICLES, RIPPLES & FLOATING TEXT POPUPS
+      ===================================================================== */
+      function spawnBurst(x, y, colors, count = 16, speedMin = 60, speedMax = 210) {
+        for (let i = 0; i < count; i++) {
+          const ang = rand(0, Math.PI * 2);
+          const spd = rand(speedMin, speedMax);
+          particles.push({
+            x, y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            r: rand(3.5, 8),
+            color: colors[i % colors.length],
+            life: rand(0.45, 0.9),
+            maxLife: 0.9,
+            kind: Math.random() < 0.45 ? "star" : "bubble"
+          });
+        }
+      }
+
+      function spawnRipple(x, y, color = "rgba(255,255,255,0.75)") {
+        ripples.push({ x, y, r: 10, maxR: 68, life: 0.48, maxLife: 0.48, color });
+      }
+
+      function spawnPopup(x, y, text, color = "#ffe600", size = 22) {
+        popups.push({
+          x, y, text, color, size,
+          vy: -58,
+          life: 0.95,
+          maxLife: 0.95
+        });
+      }
+
+      function spawnConfettiShower() {
+        const colors = ["#ff3b9a", "#ffbe0b", "#00f5d4", "#38bdf8", "#a855f7", "#ff6b35"];
+        for (let i = 0; i < 42; i++) {
+          particles.push({
+            x: rand(40, state.width - 40),
+            y: rand(state.height * 0.35, state.height * 0.7),
+            vx: rand(-120, 120),
+            vy: rand(-260, -90),
+            r: rand(5, 10),
+            color: colors[i % colors.length],
+            life: rand(1.1, 1.8),
+            maxLife: 1.8,
+            kind: i % 2 === 0 ? "star" : "bubble"
+          });
+        }
+      }
+
+      /* =====================================================================
+         SPAWNERS (Smart Safe Spawning Away From Player)
+      ===================================================================== */
+      function findSafePos(marginX = 64, marginTop = 96, marginBottom = 96, minDistFromPlayer = 165) {
+        const b = playBounds();
+        const minX = Math.max(marginX, b.left + 20);
+        const maxX = Math.min(state.width - marginX, b.right - 20);
+        const minY = Math.max(marginTop, b.top + 16);
+        const maxY = Math.min(state.height - marginBottom, b.bottom - 16);
+
+        for (let tries = 0; tries < 20; tries++) {
+          const x = rand(minX, Math.max(minX + 10, maxX));
+          const y = rand(minY, Math.max(minY + 10, maxY));
+          if (dist(x, y, player.x, player.y) >= minDistFromPlayer) {
+            return { x, y };
+          }
+        }
+        return {
+          x: player.x < state.width / 2 ? maxX - 30 : minX + 30,
+          y: rand(minY, Math.max(minY + 10, maxY))
+        };
+      }
+
+      function spawnPearl() {
+        const pos = findSafePos(60, 100, 95, 110);
+        pearls.push({
+          x: pos.x,
+          y: pos.y,
+          r: 17,
+          palette: PEARL_COLORS[Math.floor(Math.random() * PEARL_COLORS.length)],
+          phase: rand(0, Math.PI * 2),
+          spawnScale: 0.05
+        });
+      }
+
+      function spawnTreasureBubble() {
+        const b = playBounds();
+        let reward = "star";
+        if (state.mode === "adventure" && state.hearts < state.maxHearts && Math.random() < 0.38) {
+          reward = "heart";
+        } else if (Math.random() < 0.35) {
+          reward = "pearl";
+        }
+        treasureBubbles.push({
+          x: rand(b.left + 40, b.right - 40),
+          y: state.height - 54,
+          vy: rand(-46, -28),
+          r: rand(24, 30),
+          hue: rand(0, 360),
+          phase: rand(0, Math.PI * 2),
+          spawnScale: 0.2,
+          reward
+        });
+      }
+
+      function spawnGuppy() {
+        const fromLeft = Math.random() < 0.5;
+        const b = playBounds();
+        guppies.push({
+          x: fromLeft ? -24 : state.width + 24,
+          y: rand(b.top + 35, b.bottom - 45),
+          vx: (fromLeft ? 1 : -1) * rand(58, 92),
+          facing: fromLeft ? 1 : -1,
+          phase: rand(0, Math.PI * 2)
+        });
+      }
+
+      function spawnRainbowStar() {
+        const pos = findSafePos(75, 110, 105, 150);
+        rainbowStars.push({
+          x: pos.x,
+          y: pos.y,
+          r: 23,
+          life: 9.5,
+          spawnScale: 0.05
+        });
+      }
+
+      function spawnJellyfish() {
+        const pos = findSafePos(75, 115, 115, 210);
+        const palettes = [
+          { color: "#e879f9", rimColor: "#a21caf", tentacleColor: "#f0abfc" },
+          { color: "#38bdf8", rimColor: "#0284c7", tentacleColor: "#7dd3fc" },
+          { color: "#fb7185", rimColor: "#e11d48", tentacleColor: "#fda4af" }
+        ];
+        const pal = palettes[Math.floor(Math.random() * palettes.length)];
+        const theme = currentTheme();
+        const speedMult = state.mode === "chill" ? 0.72 : 1;
+        jellyfish.push({
+          x: pos.x,
+          y: pos.y,
+          anchorX: pos.x,
+          r: 25,
+          vy: rand(-theme.jellySpeed, theme.jellySpeed) * speedMult || 35,
+          driftAmp: rand(18, 36),
+          phase: rand(0, Math.PI * 2),
+          spawnScale: 0.05,
+          ...pal
+        });
+      }
+
+      function spawnPuffer() {
+        const pos = findSafePos(90, 120, 120, 230);
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        const speedMult = state.mode === "chill" ? 0.72 : 1;
+        puffers.push({
+          x: pos.x,
+          y: pos.y,
+          r: 24,
+          vx: dir * rand(52, 76) * speedMult,
+          facing: dir,
+          puff: 0,
+          phase: rand(0, Math.PI * 2),
+          spawnScale: 0.05
+        });
+      }
+
+      /* =====================================================================
+         HUD & OVERLAY MANAGEMENT
+      ===================================================================== */
+      function renderMuteButton() {
+        if (sfx.muted) {
+          btnMute.innerHTML = `<svg viewBox="0 0 24 24"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>`;
+        } else {
+          btnMute.innerHTML = `<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>`;
+        }
+      }
+
+      function renderHeartsHUD() {
+        if (state.mode === "chill") {
+          heartsPill.innerHTML = `<span style="font-size:18px;line-height:1;">🌈</span><span style="font-size:14px;">Free Swim</span>`;
+          return;
+        }
+        let html = "";
+        for (let i = 0; i < state.maxHearts; i++) {
+          const lost = i >= state.hearts ? " lost" : "";
+          html += `<span class="heart-icon${lost}"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="#ff4d6d" stroke="#ffffff" stroke-width="1.8" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></span>`;
+        }
+        heartsPill.innerHTML = html;
+      }
+
+      function updateHUD() {
+        renderHeartsHUD();
+        scoreText.textContent = state.score;
+
+        if (state.mode === "chill") {
+          stagePill.textContent = "Free Swim";
+          goalLabel.textContent = "Pearls Caught";
+          goalCount.textContent = `${state.totalPearls}`;
+          const pct = ((state.totalPearls % 10) / 10) * 100;
+          goalFill.style.width = `${pct}%`;
+        } else {
+          const theme = REEFS[state.reefIdx];
+          stagePill.textContent = `Reef ${theme.id} · ${theme.name}`;
+          goalLabel.textContent = "Shiny Pearls";
+          goalCount.textContent = `${state.pearlsInStage} / ${theme.goal}`;
+          const pct = clamp((state.pearlsInStage / theme.goal) * 100, 0, 100);
+          goalFill.style.width = `${pct}%`;
+        }
+
+        if (state.feverTimer > 0) {
+          feverBanner.classList.add("active");
+        } else {
+          feverBanner.classList.remove("active");
+        }
+      }
+
+      function showOnlyOverlay(overlayEl) {
+        [titleOverlay, levelOverlay, victoryOverlay, gameoverOverlay, pauseOverlay].forEach((el) => {
+          el.classList.toggle("visible", el === overlayEl);
+        });
+      }
+
+      function showReefToast(kicker, name, goalText) {
+        toastKicker.textContent = kicker;
+        toastName.textContent = name;
+        toastGoal.textContent = goalText;
+        reefToast.classList.add("show");
+        state.toastTimer = 2.0;
+      }
+
+      function starsMarkup(count) {
+        let html = "";
+        for (let i = 0; i < 3; i++) {
+          const fill = i < count ? "#ffd60a" : "#cbd5e1";
+          const stroke = i < count ? "#ff9f1c" : "#94a3b8";
+          html += `<svg class="star-svg" viewBox="0 0 24 24"><path fill="${fill}" stroke="${stroke}" stroke-width="1.5" stroke-linejoin="round" d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.86L12 17.77 5.82 21 7 14.14 2 9.27l7.1-1.01L12 2z"/></svg>`;
+        }
+        return html;
+      }
+
+      /* =====================================================================
+         GAME FLOW: START, REEF SETUP, WIN, PAUSE, RESET
+      ===================================================================== */
+      function clearStageEntities() {
+        pearls = [];
+        treasureBubbles = [];
+        guppies = [];
+        friends = [];
+        rainbowStars = [];
+        jellyfish = [];
+        puffers = [];
+        particles = [];
+        popups = [];
+        rainbowTrail = [];
+      }
+
+      function setupStage(keepScoreAndTotals = false) {
+        clearStageEntities();
+        state.runId++;
+
+        const b = playBounds();
+        player.x = state.width * 0.34;
+        player.y = (b.top + b.bottom) / 2;
+        player.vx = 0;
+        player.vy = 0;
+        player.facing = 1;
+        player.flipScale = 1;
+        player.angle = 0;
+        player.dizzyTimer = 0;
+        player.invulnTimer = 1.6;
+        player.dashTimer = 0;
+        player.dashCooldown = 0;
+
+        input.x = player.x;
+        input.y = player.y;
+        input.pointerActive = false;
+        input.touchDragging = false;
+        autoTarget = null;
+        autoTargetTimer = 0;
+
+        state.pearlsInStage = 0;
+        state.feverTimer = 0;
+        state.streak = 0;
+
+        if (!keepScoreAndTotals) {
+          state.score = 0;
+          state.totalPearls = 0;
+          state.totalFriends = 0;
+          state.hearts = state.maxHearts;
+        }
+
+        refreshCoralColors();
+
+        // Seed welcoming colorful collectibles right away so screen looks lively immediately!
+        const initialPearls = state.mode === "chill" ? 6 : 5;
+        for (let i = 0; i < initialPearls; i++) spawnPearl();
+        spawnTreasureBubble();
+
+        if (state.mode === "adventure") {
+          const theme = REEFS[state.reefIdx];
+          if (theme.maxJelly > 0) spawnJellyfish();
+          if (theme.maxPuffer > 0) spawnPuffer();
+          showReefToast(`Reef ${theme.id} of ${REEFS.length}`, theme.name, `Catch ${theme.goal} Shiny Pearls!`);
+        } else {
+          spawnJellyfish();
+          spawnGuppy();
+          showReefToast("Free Swim", "Sunny Lagoon", "Swim & pop colorful bubbles!");
+        }
+
+        pearlSpawnTimer = 0.8;
+        bubbleSpawnTimer = 1.6;
+        guppySpawnTimer = 3.2;
+        starSpawnTimer = state.mode === "chill" ? 7 : 9;
+        obstacleSpawnTimer = 2.0;
+
+        state.screen = "playing";
+        showOnlyOverlay(null);
+        hudEl.classList.remove("hidden");
+        updateHUD();
+      }
+
+      function startNewGame(modeOverride = null) {
+        sfx.ensure();
+        sfx.playClick();
+        if (modeOverride) state.mode = modeOverride;
+        state.reefIdx = 0;
+        state.hasMoved = false;
+        state.tutorialAlpha = 1;
+        state.maxHearts = 5;
+        setupStage(false);
+      }
+
+      function triggerLevelComplete() {
+        state.screen = "levelComplete";
+        sfx.playLevelUp();
+        spawnConfettiShower();
+
+        const theme = REEFS[state.reefIdx];
+        const stars = state.hearts >= 4 ? 3 : state.hearts >= 2 ? 2 : 1;
+
+        document.getElementById("level-stars").innerHTML = starsMarkup(stars);
+        document.getElementById("level-title").textContent = `${theme.name} Cleared!`;
+        const nextTheme = REEFS[state.reefIdx + 1];
+        document.getElementById("level-sub").textContent = nextTheme
+          ? `Amazing swimming! Next stop: ${nextTheme.name}!`
+          : "You discovered the final treasure!";
+        document.getElementById("lvl-stat-pearls").textContent = state.totalPearls;
+        document.getElementById("lvl-stat-friends").textContent = state.totalFriends;
+        document.getElementById("lvl-stat-score").textContent = state.score;
+
+        showOnlyOverlay(levelOverlay);
+      }
+
+      function triggerVictory() {
+        state.screen = "victory";
+        state.crownUnlocked = true;
+        sfx.playLevelUp();
+        spawnConfettiShower();
+
+        document.getElementById("victory-stars").innerHTML = starsMarkup(3);
+        document.getElementById("vic-stat-pearls").textContent = state.totalPearls;
+        document.getElementById("vic-stat-friends").textContent = state.totalFriends;
+        document.getElementById("vic-stat-score").textContent = state.score;
+        showOnlyOverlay(victoryOverlay);
+      }
+
+      function triggerGentleGameOver() {
+        state.screen = "gameover";
+        sfx.playBoing();
+        const theme = REEFS[state.reefIdx];
+        document.getElementById("gameover-sub").textContent =
+          `You splashed wonderfully in ${theme.name}! Want to swim again?`;
+        document.getElementById("go-stat-reef").textContent = theme.id;
+        document.getElementById("go-stat-pearls").textContent = state.totalPearls;
+        document.getElementById("go-stat-score").textContent = state.score;
+        showOnlyOverlay(gameoverOverlay);
+      }
+
+      function pauseGame() {
+        if (state.screen !== "playing") return;
+        sfx.playClick();
+        state.screen = "paused";
+        showOnlyOverlay(pauseOverlay);
+      }
+
+      function resumeGame() {
+        if (state.screen !== "paused") return;
+        sfx.playClick();
+        state.screen = "playing";
+        showOnlyOverlay(null);
+      }
+
+      function returnToMenu() {
+        sfx.playClick();
+        state.screen = "title";
+        state.runId++;
+        clearStageEntities();
+        refreshCoralColors();
+        hudEl.classList.add("hidden");
+        reefToast.classList.remove("show");
+        feverBanner.classList.remove("active");
+        showOnlyOverlay(titleOverlay);
+      }
+
+      /* =====================================================================
+         GAMEPLAY ACTIONS (Pop Bubble, Collect, Dash, Bounce)
+      ===================================================================== */
+      function popTreasureBubble(b, byTap = false) {
+        spawnBurst(b.x, b.y, ["#ffffff", "#ffd60a", "#ff5e7e", "#38bdf8", "#a855f7"], 18, 70, 220);
+        spawnRipple(b.x, b.y, "#ffffff");
+
+        if (b.reward === "heart") {
+          sfx.playFriend();
+          if (state.mode === "adventure" && state.hearts < state.maxHearts) {
+            state.hearts++;
+            spawnPopup(b.x, b.y - 12, "+1 HEART!", "#ff4d6d", 24);
+          } else {
+            state.score += 30;
+            spawnPopup(b.x, b.y - 12, "LOVE! +30", "#ff4d6d", 23);
+          }
+        } else if (b.reward === "pearl") {
+          state.streak++;
+          state.streakTimer = 2.8;
+          sfx.playPearl(state.streak - 1);
+          state.score += 20;
+          state.pearlsInStage++;
+          state.totalPearls++;
+          spawnPopup(b.x, b.y - 12, "SHINY PEARL! +20", "#7dd3fc", 23);
+        } else {
+          sfx.playBubblePop();
+          state.score += 25;
+          const word = byTap ? "POP! +25" : POP_WORDS[Math.floor(Math.random() * POP_WORDS.length)] + " +25";
+          spawnPopup(b.x, b.y - 10, word, "#ffd60a", 23);
+        }
+
+        player.chompTimer = 0.25;
+        updateHUD();
+
+        if (state.screen === "playing" && state.mode === "adventure" && state.pearlsInStage >= REEFS[state.reefIdx].goal) {
+          if (state.reefIdx >= REEFS.length - 1) {
+            triggerVictory();
+          } else {
+            triggerLevelComplete();
+          }
+        }
+      }
+
+      function triggerDash(targetX = null, targetY = null) {
+        if (state.screen !== "playing") return;
+        if (player.dashCooldown > 0) return;
+
+        player.dashTimer = 0.28;
+        player.dashCooldown = 0.65;
+        sfx.playDash();
+
+        let dx = player.vx;
+        let dy = player.vy;
+        if (targetX !== null && targetY !== null) {
+          dx = targetX - player.x;
+          dy = targetY - player.y;
+        }
+        const len = Math.hypot(dx, dy);
+        if (len > 4) {
+          player.vx = (dx / len) * 460;
+          player.vy = (dy / len) * 460;
+        } else {
+          player.vx = player.facing * 420;
+        }
+
+        spawnBurst(player.x - player.facing * 18, player.y, ["#ffffff", "#7dd3fc", "#fde047"], 10, 40, 120);
+      }
+
+      function bouncePlayerFrom(ox, oy, msg = "BOING!") {
+        const ang = Math.atan2(player.y - oy, player.x - ox);
+        player.vx = Math.cos(ang) * 330;
+        player.vy = Math.sin(ang) * 330;
+        player.dizzyTimer = 0.7;
+        player.invulnTimer = 2.0;
+        state.shakeTimer = 0.22;
+        state.shakeIntensity = 6;
+        state.streak = 0;
+
+        sfx.playBoing();
+        spawnBurst(player.x, player.y, ["#ffffff", "#f0abfc", "#fde047", "#38bdf8"], 14, 65, 175);
+        spawnPopup(player.x, player.y - 24, msg, "#ff9f1c", 24);
+
+        if (state.mode === "adventure") {
+          state.hearts = Math.max(0, state.hearts - 1);
+          updateHUD();
+          if (state.hearts <= 0) {
+            const scheduledRun = state.runId;
+            setTimeout(() => {
+              if (state.runId === scheduledRun && state.screen === "playing" && state.hearts <= 0) {
+                triggerGentleGameOver();
+              }
+            }, 550);
+          }
+        }
+      }
+
+      /* =====================================================================
+         UPDATE LOOP
+      ===================================================================== */
+      function updateAmbient(dt) {
+        const w = state.width;
+        const h = state.height;
+
+        bgFish.forEach((bf) => {
+          bf.x += bf.speed * dt;
+          if (bf.speed > 0 && bf.x > w + 50) bf.x = -50;
+          if (bf.speed < 0 && bf.x < -50) bf.x = w + 50;
+        });
+
+        if (state.screen === "title") {
+          titleFish.forEach((tf) => {
+            tf.x += tf.vx * dt;
+            tf.tailPhase += dt * 9.5;
+            if (tf.vx > 0 && tf.x > w + 55) tf.x = -55;
+            if (tf.vx < 0 && tf.x < -55) tf.x = w + 55;
+          });
+        }
+
+        ambientBubbles.forEach((b) => {
+          b.y -= b.vy * dt;
+          if (b.y < -16) {
+            b.y = h + rand(10, 60);
+            b.x = rand(15, w - 15);
+          }
+        });
+
+        // Sharks make an occasional slow, harmless pass through the reef.
+        if (state.screen === "playing") {
+          if (passingShark) {
+            passingShark.x += passingShark.direction * passingShark.speed * dt;
+            if ((passingShark.direction > 0 && passingShark.x > w + passingShark.size * 1.5) ||
+                (passingShark.direction < 0 && passingShark.x < -passingShark.size * 1.5)) {
+              passingShark = null;
+              sharkSpawnTimer = rand(18, 32);
+            }
+          } else {
+            sharkSpawnTimer -= dt;
+            if (sharkSpawnTimer <= 0) {
+              const direction = Math.random() < 0.5 ? 1 : -1;
+              passingShark = {
+                x: direction > 0 ? -105 : w + 105,
+                y: rand(Math.max(125, h * 0.28), Math.max(170, h * 0.72)),
+                direction, size: rand(48, 62), speed: rand(42, 58),
+                phase: rand(0, Math.PI * 2), alpha: 0.94
+              };
+            }
+          }
+        } else if (state.screen === "title") {
+          passingShark = null;
+          sharkSpawnTimer = Math.max(sharkSpawnTimer, 8);
+        }
+
+        for (let i = ripples.length - 1; i >= 0; i--) {
+          const rp = ripples[i];
+          rp.life -= dt;
+          rp.r = rp.maxR * (1 - rp.life / rp.maxLife);
+          if (rp.life <= 0) ripples.splice(i, 1);
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.life -= dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vx *= 0.96;
+          p.vy *= 0.96;
+          if (p.kind === "bubble") p.vy -= 38 * dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        for (let i = popups.length - 1; i >= 0; i--) {
+          const pop = popups[i];
+          pop.life -= dt;
+          pop.y += pop.vy * dt;
+          pop.vy *= 0.94;
+          if (pop.life <= 0) popups.splice(i, 1);
+        }
+      }
+
+      let autoplayEnabled = true;
+      let autoTarget = null;
+      let autoTargetTimer = 0;
+      // Shared timer for automatic transitions between reefs and game states.
+      // It must be declared because this script runs in strict mode.
+      let autoFlowTimer = 0;
+      let passingShark = null;
+      let sharkSpawnTimer = rand(13, 23);
+      function updatePlaying(dt) {
+        const b = playBounds();
+
+        // Toast countdown
+        if (state.toastTimer > 0) {
+          state.toastTimer -= dt;
+          if (state.toastTimer <= 0) reefToast.classList.remove("show");
+        }
+
+        if (state.shakeTimer > 0) state.shakeTimer -= dt;
+        if (state.streakTimer > 0) {
+          state.streakTimer -= dt;
+          if (state.streakTimer <= 0) state.streak = 0;
+        }
+        if (state.feverTimer > 0) {
+          state.feverTimer = Math.max(0, state.feverTimer - dt);
+          player.rainbowHue = (player.rainbowHue + 260 * dt) % 360;
+          if (state.feverTimer === 0) updateHUD();
+        }
+
+        // Player Timers
+        player.blinkTimer -= dt;
+        if (player.blinkTimer <= 0) {
+          player.blinking = !player.blinking;
+          player.blinkTimer = player.blinking ? 0.13 : rand(2.1, 4.4);
+        }
+        if (player.chompTimer > 0) player.chompTimer -= dt;
+        if (player.dizzyTimer > 0) player.dizzyTimer -= dt;
+        if (player.invulnTimer > 0) player.invulnTimer -= dt;
+        if (player.dashTimer > 0) player.dashTimer -= dt;
+        if (player.dashCooldown > 0) player.dashCooldown -= dt;
+
+        // Gentle automatic swimming: seek nearby pearls without rushing.
+        if (autoplayEnabled) {
+          autoTargetTimer -= dt;
+          if (autoTargetTimer <= 0 || !autoTarget || (autoTarget.x - player.x)**2 + (autoTarget.y - player.y)**2 < 34**2) {
+            let best = null, bestD = Infinity;
+            for (const pearl of pearls) {
+              const d = (pearl.x-player.x)**2 + (pearl.y-player.y)**2;
+              if (d < bestD) { bestD = d; best = pearl; }
+            }
+            autoTarget = best ? {x:best.x, y:best.y} : null;
+            autoTargetTimer = 1.0;
+          }
+          if (autoTarget) {
+            input.pointerActive = true;
+            // Steer gently around nearby hazards instead of heading straight into them.
+            let steerX = autoTarget.x, steerY = autoTarget.y;
+            for (const hazard of [...jellyfish, ...puffers]) {
+              const hx = hazard.x, hy = hazard.y;
+              const dx = player.x - hx, dy = player.y - hy;
+              const d = Math.hypot(dx, dy);
+              const safe = (hazard.r || 34) + player.radius + 58;
+              if (d > 1 && d < safe) {
+                const push = (safe - d) / safe;
+                steerX += (dx / d) * push * 150;
+                steerY += (dy / d) * push * 150;
+              }
+            }
+            input.x = clamp(steerX, b.left, b.right);
+            input.y = clamp(steerY, b.top + 12, b.bottom - 12);
+          }
+        }
+        // Movement: Keyboard OR Smooth Pointer Follow
+        const maxSpeed = autoplayEnabled ? 82 : (state.feverTimer > 0 ? 390 : player.dashTimer > 0 ? 470 : 285);
+        let kx = (input.keys.right ? 1 : 0) - (input.keys.left ? 1 : 0);
+        let ky = (input.keys.down ? 1 : 0) - (input.keys.up ? 1 : 0);
+
+        if (kx !== 0 || ky !== 0) {
+          state.hasMoved = true;
+          const klen = Math.hypot(kx, ky);
+          kx /= klen;
+          ky /= klen;
+          player.vx += (kx * maxSpeed - player.vx) * Math.min(1, dt * 10);
+          player.vy += (ky * maxSpeed - player.vy) * Math.min(1, dt * 10);
+        } else if (input.pointerActive) {
+          const dx = input.x - player.x;
+          const dy = input.y - player.y;
+          const d = Math.hypot(dx, dy);
+          if (d > 6) {
+            state.hasMoved = true;
+            const desiredSpeed = Math.min(maxSpeed, d * 6.2);
+            const targetVx = (dx / d) * desiredSpeed;
+            const targetVy = (dy / d) * desiredSpeed;
+            player.vx += (targetVx - player.vx) * Math.min(1, dt * 9.5);
+            player.vy += (targetVy - player.vy) * Math.min(1, dt * 9.5);
+          } else {
+            player.vx *= Math.pow(0.05, dt);
+            player.vy *= Math.pow(0.05, dt);
+          }
+        } else {
+          player.vx *= Math.pow(0.12, dt);
+          player.vy *= Math.pow(0.12, dt);
+        }
+
+        player.x = clamp(player.x + player.vx * dt, b.left, b.right);
+        player.y = clamp(player.y + player.vy * dt, b.top, b.bottom);
+
+        const speed = Math.hypot(player.vx, player.vy);
+        player.tailPhase += dt * (6.5 + speed * 0.042);
+
+        if (player.vx > 12 && player.facing !== 1) {
+          player.facing = 1;
+          player.flipScale = 0.25;
+        } else if (player.vx < -12 && player.facing !== -1) {
+          player.facing = -1;
+          player.flipScale = 0.25;
+        }
+        player.flipScale += (1 - player.flipScale) * Math.min(1, dt * 14);
+
+        const targetAngle = clamp((player.vy / 320) * 0.35 * player.facing, -0.38, 0.38);
+        player.angle += (targetAngle - player.angle) * Math.min(1, dt * 10);
+
+        if (state.hasMoved && state.tutorialAlpha > 0) {
+          state.tutorialAlpha = Math.max(0, state.tutorialAlpha - dt * 1.4);
+        }
+
+        // Rainbow trail & swimming micro-bubbles
+        if (state.feverTimer > 0) {
+          rainbowTrail.push({ x: player.x - player.facing * 14, y: player.y, hue: player.rainbowHue, life: 0.45 });
+        }
+        for (let i = rainbowTrail.length - 1; i >= 0; i--) {
+          rainbowTrail[i].life -= dt;
+          if (rainbowTrail[i].life <= 0) rainbowTrail.splice(i, 1);
+        }
+
+        if (speed > 85 && Math.random() < dt * 11) {
+          ambientBubbles.push({
+            x: player.x - player.facing * 22,
+            y: player.y + rand(-6, 6),
+            r: rand(2.5, 5.5),
+            vy: rand(35, 65),
+            wobble: rand(0, 6.28)
+          });
+          if (ambientBubbles.length > 48) ambientBubbles.shift();
+        }
+
+        // Spawning Logic
+        const theme = currentTheme();
+
+        pearlSpawnTimer -= dt;
+        const minPearls = state.mode === "chill" ? 6 : 5;
+        if (pearlSpawnTimer <= 0 && pearls.length < minPearls) {
+          spawnPearl();
+          pearlSpawnTimer = rand(0.7, 1.4);
+        }
+
+        bubbleSpawnTimer -= dt;
+        if (bubbleSpawnTimer <= 0 && treasureBubbles.length < 3) {
+          spawnTreasureBubble();
+          bubbleSpawnTimer = rand(theme.bubbleRate * 3.8, theme.bubbleRate * 6.0);
+        }
+
+        guppySpawnTimer -= dt;
+        if (guppySpawnTimer <= 0 && guppies.length < 2 && friends.length < 6) {
+          spawnGuppy();
+          guppySpawnTimer = rand(5.5, 9.5);
+        }
+
+        starSpawnTimer -= dt;
+        if (starSpawnTimer <= 0 && rainbowStars.length === 0 && state.feverTimer === 0) {
+          spawnRainbowStar();
+          starSpawnTimer = rand(12, 17);
+        }
+
+        obstacleSpawnTimer -= dt;
+        if (obstacleSpawnTimer <= 0) {
+          if (jellyfish.length < theme.maxJelly) spawnJellyfish();
+          if (puffers.length < theme.maxPuffer) spawnPuffer();
+          obstacleSpawnTimer = 3.0;
+        }
+
+        // Update Pearls & Collect Check
+        const magnetRange = state.feverTimer > 0 ? 160 : 62;
+        const canCollectPearls = !(state.mode === "adventure" && state.hearts <= 0);
+        for (let i = pearls.length - 1; i >= 0; i--) {
+          const p = pearls[i];
+          p.spawnScale = Math.min(1, p.spawnScale + dt * 4.5);
+
+          const d = dist(player.x, player.y, p.x, p.y);
+          if (canCollectPearls && d < magnetRange && d > 1) {
+            const pull = state.feverTimer > 0 ? 360 : 145;
+            p.x += ((player.x - p.x) / d) * pull * dt;
+            p.y += ((player.y - p.y) / d) * pull * dt;
+          }
+
+          if (canCollectPearls && d < player.radius + p.r + 8) {
+            pearls.splice(i, 1);
+            state.streak++;
+            state.streakTimer = 2.8;
+            sfx.playPearl(state.streak - 1);
+
+            const pts = 10 + Math.min(20, (state.streak - 1) * 5);
+            state.score += pts;
+            state.pearlsInStage++;
+            state.totalPearls++;
+            player.chompTimer = 0.24;
+
+            spawnBurst(p.x, p.y, [p.palette.glow, p.palette.ring, "#ffffff", "#ffd60a"], 15, 55, 190);
+            spawnPopup(p.x, p.y - 8, `+${pts}`, p.palette.glow, 22);
+            updateHUD();
+
+            // Check Reef Complete!
+            if (state.mode === "adventure" && state.pearlsInStage >= theme.goal) {
+              if (state.reefIdx >= REEFS.length - 1) {
+                triggerVictory();
+              } else {
+                triggerLevelComplete();
+              }
+              return;
+            }
+          }
+        }
+
+        // Update Treasure Bubbles
+        for (let i = treasureBubbles.length - 1; i >= 0; i--) {
+          const tb = treasureBubbles[i];
+          tb.spawnScale = Math.min(1, tb.spawnScale + dt * 3.5);
+          tb.y += tb.vy * dt;
+
+          if (tb.y < 30) {
+            treasureBubbles.splice(i, 1);
+            continue;
+          }
+
+          if (dist(player.x, player.y, tb.x, tb.y) < player.radius + tb.r + 6) {
+            treasureBubbles.splice(i, 1);
+            popTreasureBubble(tb, false);
+          }
+        }
+
+        // Update Free-Swimming Guppies
+        for (let i = guppies.length - 1; i >= 0; i--) {
+          const g = guppies[i];
+          g.x += g.vx * dt;
+          g.y += Math.sin(state.time * 4.2 + g.phase) * 38 * dt;
+
+          if (g.x < -60 || g.x > state.width + 60) {
+            guppies.splice(i, 1);
+            continue;
+          }
+
+          if (dist(player.x, player.y, g.x, g.y) < player.radius + 26) {
+            guppies.splice(i, 1);
+            friends.push({
+              x: g.x,
+              y: g.y,
+              facing: player.facing
+            });
+            state.totalFriends++;
+            state.score += 35;
+            sfx.playFriend();
+            player.chompTimer = 0.28;
+            spawnBurst(g.x, g.y, ["#ff3b9a", "#00f5d4", "#ffd60a", "#ffffff"], 18, 60, 200);
+            spawnPopup(g.x, g.y - 12, "NEW FRIEND! +35", "#00f5d4", 22);
+            updateHUD();
+          }
+        }
+
+        // Follow-the-leader Friend Guppies conga line!
+        let leadX = player.x - player.facing * 42;
+        let leadY = player.y + 6;
+        friends.forEach((fr, idx) => {
+          const dx = leadX - fr.x;
+          const dy = leadY - fr.y;
+          const d = Math.hypot(dx, dy);
+          if (d > 26) {
+            fr.x += dx * Math.min(1, dt * 6.5);
+            fr.y += dy * Math.min(1, dt * 6.5);
+          }
+          fr.y += Math.sin(state.time * 5 + idx * 1.1) * 18 * dt;
+          if (Math.abs(dx) > 3) fr.facing = dx > 0 ? 1 : -1;
+          leadX = fr.x - fr.facing * 30;
+          leadY = fr.y;
+        });
+
+        // Update Rainbow Stars
+        for (let i = rainbowStars.length - 1; i >= 0; i--) {
+          const st = rainbowStars[i];
+          st.spawnScale = Math.min(1, st.spawnScale + dt * 4);
+          st.life -= dt;
+          if (st.life <= 0) {
+            rainbowStars.splice(i, 1);
+            continue;
+          }
+
+          if (dist(player.x, player.y, st.x, st.y) < player.radius + st.r + 8) {
+            rainbowStars.splice(i, 1);
+            state.feverTimer = 6.0;
+            state.score += 50;
+            sfx.playStarFever();
+            spawnBurst(st.x, st.y, ["#ff3b9a", "#ffbe0b", "#00f5d4", "#38bdf8", "#a855f7", "#ffffff"], 28, 80, 260);
+            spawnPopup(st.x, st.y - 14, "RAINBOW POWER! +50", "#ffe600", 25);
+            updateHUD();
+          }
+        }
+
+        // Update Jellyfish
+        jellyfish.forEach((j) => {
+          j.spawnScale = Math.min(1, j.spawnScale + dt * 1.4);
+          j.y += j.vy * dt;
+          if (j.y < b.top + 24) {
+            j.y = b.top + 24;
+            j.vy = Math.abs(j.vy);
+          } else if (j.y > b.bottom - 28) {
+            j.y = b.bottom - 28;
+            j.vy = -Math.abs(j.vy);
+          }
+          j.x = clamp(j.anchorX + Math.sin(state.time * 1.3 + j.phase) * j.driftAmp, b.left + 24, b.right - 24);
+
+          if (j.spawnScale > 0.85 && dist(player.x, player.y, j.x, j.y) < player.radius + j.r * 0.78) {
+            if (state.feverTimer > 0) {
+              // Bounce jellyfish playfully away in Rainbow Fever!
+              j.anchorX = clamp(j.anchorX + (j.x < player.x ? -90 : 90), b.left + 40, b.right - 40);
+              j.vy = -j.vy;
+              state.score += 20;
+              sfx.playBubblePop();
+              spawnBurst(j.x, j.y, ["#ff3b9a", "#ffe600", "#00f5d4"], 16, 70, 210);
+              spawnPopup(j.x, j.y - 16, "BOUNCE! +20", "#ffe600", 22);
+              updateHUD();
+            } else if (player.invulnTimer <= 0) {
+              bouncePlayerFrom(j.x, j.y, "BOING!");
+            }
+          }
+        });
+
+        // Update Pufferfish
+        for (let i = puffers.length - 1; i >= 0; i--) {
+          const pf = puffers[i];
+          pf.spawnScale = Math.min(1, pf.spawnScale + dt * 1.4);
+          pf.x += pf.vx * dt;
+          if (pf.x < b.left + 36) {
+            pf.x = b.left + 36;
+            pf.vx = Math.abs(pf.vx);
+            pf.facing = 1;
+          } else if (pf.x > b.right - 36) {
+            pf.x = b.right - 36;
+            pf.vx = -Math.abs(pf.vx);
+            pf.facing = -1;
+          }
+
+          const d = dist(player.x, player.y, pf.x, pf.y);
+          const targetPuff = d < 135 ? 1 : 0;
+          pf.puff += (targetPuff - pf.puff) * Math.min(1, dt * 6);
+
+          const hitR = pf.r * (1 + pf.puff * 0.25) * 0.82;
+          if (pf.spawnScale > 0.85 && d < player.radius + hitR) {
+            if (state.feverTimer > 0) {
+              puffers.splice(i, 1);
+              state.score += 25;
+              sfx.playBubblePop();
+              spawnBurst(pf.x, pf.y, ["#ffd60a", "#ff9f1c", "#ffffff", "#00f5d4"], 18, 75, 220);
+              spawnPopup(pf.x, pf.y - 16, "WHOOSH! +25", "#ffd60a", 22);
+              updateHUD();
+            } else if (player.invulnTimer <= 0) {
+              bouncePlayerFrom(pf.x, pf.y, "POOF!");
+            }
+          }
+        }
+      }
+
+      /* =====================================================================
+         MAIN RENDER
+      ===================================================================== */
+      function render() {
+        const theme = currentTheme();
+        ctx.save();
+
+        // Subtle playful camera bounce on boing
+        if (state.shakeTimer > 0) {
+          const mag = state.shakeIntensity * (state.shakeTimer / 0.22);
+          ctx.translate(rand(-mag, mag), rand(-mag, mag));
+        }
+
+        drawOceanBackground(theme);
+
+        // Water tap ripples
+        ripples.forEach((rp) => {
+          ctx.save();
+          ctx.globalAlpha = rp.life / rp.maxLife;
+          ctx.strokeStyle = rp.color;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        if (state.screen === "title") {
+          // Lively colorful aquarium fish swimming happily across the title backdrop!
+          titleFish.forEach((tf) => {
+            const bobY = tf.y + Math.sin(state.time * 2.6 + tf.phase) * 10;
+            const isSelected = tf.fishIdx === state.selectedFishIdx;
+            drawCuteFish(ctx, {
+              x: tf.x,
+              y: bobY,
+              radius: isSelected ? 31 : 24 * tf.scale,
+              fish: FISH_TYPES[tf.fishIdx],
+              facing: tf.vx >= 0 ? 1 : -1,
+              tailPhase: tf.tailPhase,
+              crowned: isSelected && state.crownUnlocked
+            });
+          });
+        } else {
+          // Collectibles
+          treasureBubbles.forEach(drawTreasureBubble);
+          pearls.forEach(drawPearl);
+          rainbowStars.forEach(drawRainbowStar);
+          guppies.forEach((g, idx) => drawFriendGuppy(g, idx));
+
+          // Obstacles
+          jellyfish.forEach(drawJellyfish);
+          puffers.forEach(drawPufferfish);
+
+          // Rainbow fever trail
+          rainbowTrail.forEach((pt) => {
+            ctx.save();
+            ctx.globalAlpha = (pt.life / 0.45) * 0.6;
+            ctx.fillStyle = `hsl(${pt.hue}, 95%, 65%)`;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 12 * (pt.life / 0.45), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          });
+
+          // Conga line of rescued fish friends
+          friends.forEach((fr, idx) => drawFriendGuppy(fr, idx));
+
+          // Player Fish!
+          drawCuteFish(ctx, {
+            x: player.x,
+            y: player.y,
+            radius: player.radius,
+            fish: currentFish(),
+            facing: player.facing,
+            flipScale: player.flipScale,
+            angle: player.angle,
+            tailPhase: player.tailPhase,
+            blinking: player.blinking,
+            chomp: player.chompTimer > 0,
+            dizzy: player.dizzyTimer > 0,
+            crowned: state.crownUnlocked,
+            fever: state.feverTimer > 0,
+            rainbowHue: player.rainbowHue,
+            invulnFlash: player.invulnTimer > 0 && Math.floor(state.time * 14) % 2 === 0
+          });
+
+          // Brief shark cameo, drawn above the reef life but kept harmless.
+          if (passingShark) drawPassingShark(passingShark);
+
+          // Gentle first-moment movement cue in Reef 1
+          if (state.screen === "playing" && state.tutorialAlpha > 0.02) {
+            ctx.save();
+            ctx.globalAlpha = state.tutorialAlpha;
+            const pulse = 1 + Math.sin(state.time * 5) * 0.04;
+
+            const label = "Move mouse, finger, or arrows to swim!";
+            ctx.font = `900 15px ${getComputedStyle(document.body).fontFamily}`;
+            const tw = ctx.measureText(label).width;
+            const padX = 16;
+            const bw = Math.min(state.width - 24, tw + padX * 2);
+            const bh = 34;
+            const tipX = clamp(player.x, bw / 2 + 12, state.width - bw / 2 - 12);
+            const tipY = Math.max(118, player.y - 54);
+
+            ctx.translate(tipX, tipY);
+            ctx.scale(pulse, pulse);
+
+            ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+            ctx.strokeStyle = "#00b4d8";
+            ctx.lineWidth = 3;
+            roundRect(ctx, -bw / 2, -bh / 2, bw, bh, 17);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = "#0c4a6e";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(label, 0, 1, bw - 14);
+            ctx.restore();
+          }
+        }
+
+        // Juicy Particles
+        particles.forEach((p) => {
+          const alpha = clamp(p.life / p.maxLife, 0, 1);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          if (p.kind === "star") {
+            drawMiniStar(ctx, p.x, p.y, p.r * 1.35, p.color);
+          } else {
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r * alpha, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        });
+
+        // Floating Bubbly Text Popups
+        popups.forEach((pop) => {
+          const alpha = clamp(pop.life / pop.maxLife, 0, 1);
+          const scale = 0.85 + Math.sin(Math.min(1, (1 - alpha) * 3) * Math.PI * 0.5) * 0.25;
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.translate(pop.x, pop.y);
+          ctx.scale(scale, scale);
+          ctx.font = `900 ${pop.size}px ${getComputedStyle(document.body).fontFamily}`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.lineWidth = 5;
+          ctx.strokeStyle = "rgba(11, 46, 89, 0.72)";
+          ctx.strokeText(pop.text, 0, 0);
+          ctx.fillStyle = pop.color;
+          ctx.fillText(pop.text, 0, 0);
+          ctx.restore();
+        });
+
+        ctx.restore();
+      }
+
+      function roundRect(c, x, y, w, h, r) {
+        c.beginPath();
+        c.moveTo(x + r, y);
+        c.arcTo(x + w, y, x + w, y + h, r);
+        c.arcTo(x + w, y + h, x, y + h, r);
+        c.arcTo(x, y + h, x, y, r);
+        c.arcTo(x, y, x + w, y, r);
+        c.closePath();
+      }
+
+      /* =====================================================================
+         FISH PICKER PREVIEWS
+      ===================================================================== */
+      function buildFishPicker() {
+        fishPickerEl.innerHTML = "";
+        FISH_TYPES.forEach((fish, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "fish-option" + (idx === state.selectedFishIdx ? " selected" : "");
+          btn.setAttribute("aria-label", `Choose ${fish.name}`);
+
+          const miniCanvas = document.createElement("canvas");
+          miniCanvas.width = 144;
+          miniCanvas.height = 96;
+          const mctx = miniCanvas.getContext("2d");
+          drawCuteFish(mctx, {
+            x: 76,
+            y: 50,
+            radius: 26,
+            fish,
+            facing: 1,
+            tailPhase: 0.5
+          });
+
+          const label = document.createElement("span");
+          label.textContent = fish.name;
+
+          btn.appendChild(miniCanvas);
+          btn.appendChild(label);
+          btn.addEventListener("click", () => {
+            sfx.ensure();
+            sfx.playClick();
+            state.selectedFishIdx = idx;
+            document.querySelectorAll(".fish-option").forEach((el, i) => {
+              el.classList.toggle("selected", i === idx);
+            });
+          });
+          fishPickerEl.appendChild(btn);
+        });
+      }
+
+      /* =====================================================================
+         INPUT EVENTS (Mouse, Touch, Keyboard, Buttons)
+      ===================================================================== */
+      function getCanvasPos(evt) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: evt.clientX - rect.left,
+          y: evt.clientY - rect.top
+        };
+      }
+
+      function handleTapInteraction(pos) {
+        sfx.ensure();
+        spawnRipple(pos.x, pos.y, "rgba(255,255,255,0.85)");
+
+        if (state.screen === "title") {
+          // Fun little water tap bubbles on title screen!
+          sfx.playBubblePop();
+          spawnBurst(pos.x, pos.y, ["#ffffff", "#7dd3fc", "#ffd60a", "#ff5e7e"], 10, 40, 120);
+          return;
+        }
+
+        if (state.screen !== "playing") return;
+
+        // Check if player tapped directly on a Treasure Bubble!
+        for (let i = treasureBubbles.length - 1; i >= 0; i--) {
+          const tb = treasureBubbles[i];
+          if (dist(pos.x, pos.y, tb.x, tb.y) <= tb.r + 22) {
+            treasureBubbles.splice(i, 1);
+            popTreasureBubble(tb, true);
+            return;
+          }
+        }
+
+        // Otherwise playful Bubble Zoom dash!
+        triggerDash(pos.x, pos.y);
+      }
+
+      canvas.addEventListener("pointerdown", (e) => {
+        const pos = getCanvasPos(e);
+        input.pointerActive = true;
+        input.touchDragging = e.pointerType !== "mouse";
+        input.lastClientX = e.clientX;
+        input.lastClientY = e.clientY;
+        input.x = pos.x;
+        input.y = pos.y;
+        handleTapInteraction(pos);
+      });
+
+      canvas.addEventListener("pointermove", (e) => {
+        const pos = getCanvasPos(e);
+        if (e.pointerType === "mouse") {
+          if (Math.hypot(e.clientX - input.lastClientX, e.clientY - input.lastClientY) >= 3) {
+            input.pointerActive = true;
+            input.lastClientX = e.clientX;
+            input.lastClientY = e.clientY;
+            input.x = pos.x;
+            input.y = pos.y;
+          }
+        } else if (input.touchDragging || e.buttons > 0 || e.pointerType === "pen") {
+          input.pointerActive = true;
+          input.x = pos.x;
+          input.y = pos.y;
+        }
+      });
+
+      const endTouchDrag = (e) => {
+        if (e.pointerType !== "mouse") {
+          input.touchDragging = false;
+          input.pointerActive = false;
+        }
+      };
+      canvas.addEventListener("pointerup", endTouchDrag);
+      canvas.addEventListener("pointercancel", endTouchDrag);
+
+      canvas.addEventListener("pointerleave", () => {
+        input.pointerActive = false;
+        input.touchDragging = false;
+      });
+
+      window.addEventListener("keydown", (e) => {
+        const k = e.key.toLowerCase();
+        if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) {
+          if (state.screen === "playing") e.preventDefault();
+        }
+        if (k === "arrowup" || k === "w") { input.keys.up = true; input.pointerActive = false; }
+        if (k === "arrowdown" || k === "s") { input.keys.down = true; input.pointerActive = false; }
+        if (k === "arrowleft" || k === "a") { input.keys.left = true; input.pointerActive = false; }
+        if (k === "arrowright" || k === "d") { input.keys.right = true; input.pointerActive = false; }
+
+        if (k === " " && state.screen === "playing") {
+          triggerDash();
+        } else if (k === "p" || k === "escape") {
+          if (state.screen === "playing") pauseGame();
+          else if (state.screen === "paused") resumeGame();
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        const k = e.key.toLowerCase();
+        if (k === "arrowup" || k === "w") input.keys.up = false;
+        if (k === "arrowdown" || k === "s") input.keys.down = false;
+        if (k === "arrowleft" || k === "a") input.keys.left = false;
+        if (k === "arrowright" || k === "d") input.keys.right = false;
+      });
+
+      // Mode cards on Title screen
+      document.querySelectorAll(".mode-card").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          sfx.ensure();
+          sfx.playClick();
+          state.mode = btn.dataset.mode;
+          document.querySelectorAll(".mode-card").forEach((b) => {
+            b.classList.toggle("selected", b === btn);
+          });
+        });
+      });
+
+      document.getElementById("btn-start").addEventListener("click", () => startNewGame());
+      document.getElementById("btn-exit-game").addEventListener("click", () => {
+        sfx.playClick();
+        state.screen = "title";
+        state.runId++;
+        clearStageEntities();
+        hudEl.classList.add("hidden");
+        reefToast.classList.remove("show");
+        feverBanner.classList.remove("active");
+        showOnlyOverlay(exitOverlay);
+        // A browser may refuse window.close() unless this page was script-opened.
+        try { window.close(); } catch (err) { /* fallback message remains visible */ }
+      });
+      document.getElementById("btn-exit-back").addEventListener("click", () => {
+        showOnlyOverlay(titleOverlay);
+        state.screen = "title";
+      });
+      document.getElementById("btn-next-reef").addEventListener("click", () => {
+        sfx.playClick();
+        state.reefIdx = Math.min(REEFS.length - 1, state.reefIdx + 1);
+        state.hearts = Math.min(state.maxHearts, state.hearts + 1); // bonus healing heart between reefs!
+        setupStage(true);
+      });
+      document.getElementById("btn-play-again").addEventListener("click", () => startNewGame("adventure"));
+      document.getElementById("btn-victory-chill").addEventListener("click", () => startNewGame("chill"));
+      document.getElementById("btn-retry-reef").addEventListener("click", () => {
+        sfx.playClick();
+        state.hearts = state.maxHearts;
+        setupStage(true);
+      });
+      document.getElementById("btn-go-menu").addEventListener("click", returnToMenu);
+
+      btnMute.addEventListener("click", () => {
+        sfx.toggleMute();
+        renderMuteButton();
+      });
+      btnPause.addEventListener("click", () => {
+        if (state.screen === "playing") pauseGame();
+        else if (state.screen === "paused") resumeGame();
+      });
+      const autoBtn = document.getElementById("btn-autoplay");
+      autoBtn.addEventListener("click", () => {
+        autoplayEnabled = !autoplayEnabled;
+        autoBtn.textContent = autoplayEnabled ? "AUTO ON" : "AUTO OFF";
+        autoBtn.classList.toggle("active", autoplayEnabled);
+        if (!autoplayEnabled) { input.pointerActive = false; autoTarget = null; autoFlowTimer = 0; }
+      });
+      const fullscreenBtn = document.getElementById("btn-fullscreen");
+      fullscreenBtn.addEventListener("click", async () => {
+        try {
+          if (!document.fullscreenElement) {
+            const root = document.getElementById("game-root");
+            if (root.requestFullscreen) await root.requestFullscreen();
+            else if (root.webkitRequestFullscreen) root.webkitRequestFullscreen();
+          } else if (document.exitFullscreen) await document.exitFullscreen();
+        } catch (e) { console.warn("Fullscreen unavailable", e); }
+      });
+      document.addEventListener("fullscreenchange", () => setTimeout(resize, 100));
+
+      // Draggable subscribe label; drag it anywhere without affecting game controls.
+      const subscribeTag = document.getElementById("floating-subscribe");
+      let dragSub = false, subDX = 0, subDY = 0;
+      subscribeTag.addEventListener("pointerdown", e => {
+        dragSub = true; const r = subscribeTag.getBoundingClientRect();
+        subDX = e.clientX-r.left; subDY = e.clientY-r.top;
+        subscribeTag.style.transform = "none"; subscribeTag.setPointerCapture(e.pointerId);
+        e.preventDefault();
+      });
+      subscribeTag.addEventListener("pointermove", e => {
+        if (!dragSub) return;
+        const x = Math.max(0,Math.min(innerWidth-subscribeTag.offsetWidth,e.clientX-subDX));
+        const y = Math.max(0,Math.min(innerHeight-subscribeTag.offsetHeight,e.clientY-subDY));
+        subscribeTag.style.left = x+"px"; subscribeTag.style.top = y+"px";
+      });
+      const stopSubDrag = () => { dragSub = false; };
+      subscribeTag.addEventListener("pointerup",stopSubDrag);
+      subscribeTag.addEventListener("pointercancel",stopSubDrag);
+
+      document.getElementById("btn-resume").addEventListener("click", resumeGame);
+      document.getElementById("btn-restart-stage").addEventListener("click", () => {
+        sfx.playClick();
+        if (state.mode === "adventure") state.hearts = state.maxHearts;
+        setupStage(state.mode === "adventure");
+      });
+      document.getElementById("btn-pause-menu").addEventListener("click", returnToMenu);
+
+      /* =====================================================================
+         RESIZE & BOOTSTRAP
+      ===================================================================== */
+      function resize() {
+        const oldW = state.width;
+        const oldH = state.height;
+        state.width = window.innerWidth;
+        state.height = window.innerHeight;
+        state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        canvas.width = Math.floor(state.width * state.dpr);
+        canvas.height = Math.floor(state.height * state.dpr);
+        ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+
+        if (oldW > 0 && oldH > 0) {
+          const rx = state.width / oldW;
+          const ry = state.height / oldH;
+          player.x = clamp(player.x * rx, 40, state.width - 40);
+          player.y = clamp(player.y * ry, 80, state.height - 70);
+          pearls.forEach((p) => { p.x = clamp(p.x * rx, 45, state.width - 45); p.y = clamp(p.y * ry, 85, state.height - 75); });
+          jellyfish.forEach((j) => { j.anchorX = clamp(j.anchorX * rx, 50, state.width - 50); j.y = clamp(j.y * ry, 95, state.height - 95); });
+          puffers.forEach((pf) => { pf.x = clamp(pf.x * rx, 55, state.width - 55); pf.y = clamp(pf.y * ry, 95, state.height - 95); });
+        }
+        buildScenery();
+      }
+
+      window.addEventListener("resize", resize);
+
+      // Initial setup
+      renderMuteButton();
+      buildFishPicker();
+      resize();
+
+      let lastTime = performance.now();
+      function frame(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        state.time += dt;
+
+        updateAmbient(dt);
+        if (state.screen === "playing") {
+          autoFlowTimer = 0;
+          updatePlaying(dt);
+        } else if (autoplayEnabled && state.screen === "levelComplete") {
+          autoFlowTimer += dt;
+          if (autoFlowTimer >= 2.8) {
+            autoFlowTimer = 0;
+            state.reefIdx = Math.min(REEFS.length - 1, state.reefIdx + 1);
+            state.hearts = Math.min(state.maxHearts, state.hearts + 1);
+            setupStage(true);
+          }
+        } else if (autoplayEnabled && state.screen === "victory") {
+          autoFlowTimer += dt;
+          if (autoFlowTimer >= 5.0) {
+            autoFlowTimer = 0;
+            startNewGame("adventure");
+          }
+        } else if (autoplayEnabled && state.screen === "gameover") {
+          autoFlowTimer += dt;
+          if (autoFlowTimer >= 2.5) {
+            autoFlowTimer = 0;
+            startNewGame("adventure");
+          }
+        } else {
+          autoFlowTimer = 0;
+        }
+        render();
+        requestAnimationFrame(frame);
+      }
+
+      requestAnimationFrame(frame);
+    })();
+  </script>
+
+<script>
+/* Keep the display awake while Bubbly Reef is open in the foreground. */
+(() => {
+  let reefWakeLock = null;
+  let wakeLockRequestInProgress = false;
+
+  async function keepReefScreenAwake() {
+    if (!("wakeLock" in navigator) || document.visibilityState !== "visible") return;
+    if (reefWakeLock && !reefWakeLock.released) return;
+    if (wakeLockRequestInProgress) return;
+
+    wakeLockRequestInProgress = true;
+    try {
+      reefWakeLock = await navigator.wakeLock.request("screen");
+      reefWakeLock.addEventListener("release", () => {
+        reefWakeLock = null;
+      }, { once: true });
+    } catch (error) {
+      /* The browser may refuse the request temporarily; retry on visibility/focus/input. */
+      reefWakeLock = null;
+    } finally {
+      wakeLockRequestInProgress = false;
+    }
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") keepReefScreenAwake();
+  });
+  window.addEventListener("focus", keepReefScreenAwake);
+  window.addEventListener("pageshow", keepReefScreenAwake);
+  ["pointerdown", "touchstart", "keydown"].forEach(eventName => {
+    document.addEventListener(eventName, keepReefScreenAwake, { passive: true });
+  });
+
+  keepReefScreenAwake();
+})();
+</script>
+
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./service-worker.js").catch(error => {
+      console.warn("Bubbly Reef offline support could not be enabled:", error);
+    });
+  });
+}
+</script>
+
+</body>
+</html>
